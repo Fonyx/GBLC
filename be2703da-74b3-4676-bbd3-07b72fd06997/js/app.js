@@ -333,7 +333,7 @@
     if (i <= LAST) T = i;
     var ep = D.episodes[i];
     var isFinale = !!ep.finale;
-    var misses = people.map(function (p) { return { name: p.name, n: p.att.filter(function (x, j) { return known(j) && !x; }).length }; })
+    var misses = people.map(function (p) { return { name: p.name, n: p.att.filter(function (x, j) { return known(j) && !x && !D.episodes[j].finale; }).length }; })
       .sort(function (a, b) { return b.n - a.n; });
     var m = MONTHS_LONG[i];
     var logged = isFinale || !!(ep.title || ep.went || ep.photos);
@@ -345,7 +345,9 @@
       ? 'The last catch-up of the season, at the top of the mountain, hosted by whoever has missed the most. Everyone earns the Finale Crown just by turning up.'
       : (logged ? '' : 'Nobody has logged ' + m + ' yet. Who organised it, where you went, who came and the photos are all still to come.'));
 
-    var who = isFinale
+    var finaleDone = isFinale && i <= LAST && !!ep.went;
+    var race = '<ul class="list">' + misses.map(function (x, n) { return '<li>' + avatarHTML(x.name, 32) + '<span class="name">' + esc(x.name) + '</span><span class="pill" style="background:' + (n === 0 ? '#FFE9C2' : '#F3EFE8') + ';color:#1D1A2F">' + x.n + ' missed</span></li>'; }).join('') + '</ul>';
+    var who = (isFinale && !finaleDone)
       ? misses.map(function (x, n) { return '<li>' + avatarHTML(x.name, 32) + '<span class="name">' + esc(x.name) + '</span><span class="pill" style="background:' + (n === 0 ? '#FFE9C2' : '#F3EFE8') + ';color:#1D1A2F">' + x.n + ' missed</span></li>'; }).join('')
       : !ep.went ? null : people.map(function (p) {
           var ok = p.att[i];
@@ -362,7 +364,7 @@
     var moments = (ep.moments || []).map(function (mo) { return '<li class="moment">' + avatarHTML(mo.who, 32) + '<span>' + esc(mo.text) + '</span></li>'; }).join('');
     var momentsBlock = moments
       ? '<ul class="list">' + moments + '</ul>'
-      : '<p class="empty">' + (isFinale ? 'Still to come.' : 'Nothing logged for ' + m + ' yet. New jobs, babies, trips, big news: add it so the season remembers.') + '</p>';
+      : '<p class="empty">' + ((isFinale && !finaleDone) ? 'Still to come.' : 'Nothing logged for ' + m + ' yet. New jobs, babies, trips, big news: add it so the season remembers.') + '</p>';
 
     var photos = ep.photos || [];
     var photoBlock = photos.length ? '<section><h3>From the night</h3><div class="photos">' + photos.map(function (ph, n) {
@@ -381,12 +383,13 @@
       '<div class="sheet-head"><span class="grab" aria-hidden="true"></span>' +
         '<div class="sheet-row"><span class="sheet-eyebrow">S2 · E' + (i + 1) + ' · ' + m + ' ' + D.year + '</span>' +
         '<button type="button" class="close" aria-label="Close episode"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
-        '<div class="ep-title">' + medalHTML(ep.kind, 72, !isFinale, ep.cup) +
-          '<div><span class="cup">' + esc(ep.cup) + (isFinale ? ' · not yet minted' : '') + '</span><h2 id="ep-h">' + esc(title) + '</h2></div></div>' +
+        '<div class="ep-title">' + medalHTML(ep.kind, 72, !isFinale || finaleDone, ep.cup) +
+          '<div><span class="cup">' + esc(ep.cup) + ((isFinale && !finaleDone) ? ' · not yet minted' : '') + '</span><h2 id="ep-h">' + esc(title) + '</h2></div></div>' +
         '<ul class="facts"><li>' + ICON.date + esc(date) + '</li><li>' + ICON.place + esc(place) + '</li><li>' + ICON.host + esc(host) + '</li></ul>' +
       '</div>' +
       '<div class="sheet-body">' + (blurb ? '<p>' + esc(blurb) + '</p>' : '') +
-        '<section><h3>' + (isFinale ? 'The hosting race' : 'Who made it') + '</h3>' + whoBlock + '</section>' +
+        '<section><h3>' + ((isFinale && !finaleDone) ? 'The hosting race' : 'Who made it') + '</h3>' + whoBlock + '</section>' +
+        (finaleDone ? '<section><h3>The final hosting race</h3>' + race + '</section>' : '') +
         '<section><h3>The month that was</h3>' + momentsBlock + '</section>' +
         photoBlock +
       '</div>';
