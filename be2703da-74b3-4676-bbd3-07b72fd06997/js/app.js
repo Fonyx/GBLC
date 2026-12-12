@@ -2,7 +2,13 @@
   'use strict';
   var D = window.GBLC;
   var W = 390, H = 1040;
-  var PLAYED = D.people[0].att.length;          // episodes played so far
+  var PLAYED = D.played || 11;                  // episodes played so far
+  // Attendance per person from each episode's went list. A month with no list yet counts as
+  // "on the path" for the map, and shows as not logged in its card.
+  D.people.forEach(function (p) {
+    p.att = D.episodes.slice(0, PLAYED).map(function (ep) { return ep.went ? (ep.went.indexOf(p.name) >= 0 ? 1 : 0) : 1; });
+  });
+  function known(i) { return !!D.episodes[i].went; }
   var LAST = PLAYED - 1;                         // index of the latest one
   // The season climbs: January on the beach at the bottom, the finale at the summit temple.
   var S = [[112,968],[280,912],[108,836],[282,770],[110,700],[282,634],[116,560],[280,492],[110,420],[282,356],[120,290],[200,112]];
@@ -23,6 +29,10 @@
     wanderlust: { base: '#E0A33A', dark: '#B07816', d: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18' },
     wildcard:   { base: '#2B2740', dark: '#14121F', d: 'M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-2-4-6-3-4 0M12 7c2-4 6-3 4 0', ink: '#E8B84A' },
     tinfoil:    { base: '#8D97AA', dark: '#5F687B', d: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM12 2v2M5 4l1.5 1.5M19 4l-1.5 1.5' },
+    glowworm:   { base: '#2F8F86', dark: '#1C5F59', d: 'M4 4c3 3 5 3 8 0s5-3 8 0M6 9v3M12 7v5M18 9v3M6 15h.01M12 15h.01M18 15h.01M9 19h.01M15 19h.01' },
+    illusion:   { base: '#D2557A', dark: '#9C3456', d: 'M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0M12 12a4 4 0 1 1 4-4M12 12a7 7 0 1 0 7 2M3 21l4-4M21 3l-4 4' },
+    bullseye:   { base: '#C8442F', dark: '#932E1E', d: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10zM12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2zM16 8l5-5M18 3h3v3' },
+    hourglass:  { base: '#4A5FB0', dark: '#2F3F80', d: 'M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9M10 18h4' },
     finale:     { base: '#E8B84A', dark: '#B08420', d: 'M3 19h18M4 16l-1-9 5 4 4-7 4 7 5-4-1 9z' }
   };
 
@@ -76,7 +86,7 @@
   function clamp(p) { return [Math.min(W - 16, Math.max(16, p[0])), Math.min(H - 16, Math.max(16, p[1]))]; }
 
   function buildTrail(att, k, wander) {
-    var a = k * 1.2566, lane = [Math.cos(a) * 5, Math.sin(a) * 5];
+    var a = k * (2 * Math.PI / D.people.length), lane = [Math.cos(a) * 5, Math.sin(a) * 5];
     var items = [{ p: [START[0] + lane[0], START[1] + lane[1]], t: -1 }];
     var prev = items[0].p;
     for (var i = 0; i < att.length; i++) {
@@ -227,7 +237,7 @@
       var minD = 1e9;
       pos.forEach(function (q, m) { if (m !== k) minD = Math.min(minD, Math.hypot(q[0] - pos[k][0], q[1] - pos[k][1])); });
       var grow = Math.max(0, Math.min(1, (minD - 24) / 50));
-      var atEvent = iNow >= 0 && iNow <= LAST && dtNow < Wn;
+      var atEvent = iNow >= 0 && iNow <= LAST && dtNow < Wn && known(iNow);
       var absorb = atEvent && p.att[iNow] ? 1 - dtNow / Wn : 0;
       var away = atEvent && !p.att[iNow] && dtNow < 0.4;
       var x = pos[k][0], y = pos[k][1];
@@ -263,6 +273,10 @@
 
     var title, sub;
     if (T < -0.15) { title = 'Previously on the GBLC…'; sub = 'Everyone at base camp, January ahead'; }
+    else if (dtNow < 0.15 && iNow <= LAST && !known(iNow)) {
+      title = 'E' + (iNow + 1) + ' · ' + MONTHS_LONG[iNow] + ' · ' + D.episodes[iNow].cup;
+      sub = 'Not logged yet';
+    }
     else if (dtNow < 0.15 && iNow <= LAST) {
       var here = people.filter(function (p) { return p.att[iNow]; }).map(function (p) { return p.name; });
       var gone = people.filter(function (p) { return !p.att[iNow]; }).map(function (p) { return p.name; });
@@ -318,30 +332,34 @@
     if (i <= LAST) T = i;
     var ep = D.episodes[i];
     var isFinale = !!ep.finale;
-    var misses = people.map(function (p) { return { name: p.name, n: p.att.filter(function (x) { return !x; }).length }; })
+    var misses = people.map(function (p) { return { name: p.name, n: p.att.filter(function (x, j) { return known(j) && !x; }).length }; })
       .sort(function (a, b) { return b.n - a.n; });
     var m = MONTHS_LONG[i];
-    var title = ep.title || (isFinale ? 'Season finale' : '[' + m + ' episode]');
-    var date = ep.date || '[date] ' + m;
-    var place = ep.place || (isFinale ? 'Location: [the host decides]' : '[Venue], [City]');
-    var host = ep.host || (isFinale ? 'Hosting: ' + misses[0].name + ' (most misses so far)' : 'Planned in secret by [Host]');
+    var logged = isFinale || !!(ep.title || ep.went || ep.photos);
+    var title = ep.title || (isFinale ? 'Season finale' : 'Still to be written');
+    var date = ep.date || '13 ' + m;
+    var place = ep.place || (isFinale ? 'Location: the host decides' : 'Place to be added');
+    var host = ep.host || (isFinale ? 'Hosting: ' + misses[0].name + ' (most misses so far)' : 'Organiser to be added');
     var blurb = ep.blurb || (isFinale
       ? 'The last catch-up of the season, at the top of the mountain, hosted by whoever has missed the most. Everyone earns the Finale Crown just by turning up.'
-      : '[What the surprise was, and the moment everyone will remember.]');
+      : (logged ? '' : 'Nobody has logged ' + m + ' yet. Who organised it, where you went, who came and the photos are all still to come.'));
 
     var who = isFinale
       ? misses.map(function (x, n) { return '<li>' + avatarHTML(x.name, 32) + '<span class="name">' + esc(x.name) + '</span><span class="pill" style="background:' + (n === 0 ? '#FFE9C2' : '#F3EFE8') + ';color:#1D1A2F">' + x.n + ' missed</span></li>'; }).join('')
-      : people.map(function (p) {
+      : !ep.went ? null : people.map(function (p) {
           var ok = p.att[i];
           return '<li style="opacity:' + (ok ? 1 : 0.6) + '">' + avatarHTML(p.name, 32) + '<span class="name">' + esc(p.name) + '</span><span class="pill" style="background:' + (ok ? '#D8EEEA' : '#EFECF2') + ';color:' + (ok ? '#17635E' : '#5B576B') + '">' + (ok ? 'Made it' : 'Elsewhere') + '</span></li>';
+        }).join('') + (ep.guests || []).map(function (g) {
+          return '<li>' + avatarHTML(g, 32) + '<span class="name">' + esc(g) + '</span><span class="pill" style="background:#FFF1D6;color:#7A4E0A">Guest</span></li>';
         }).join('');
+    var whoBlock = who === null ? '<p class="empty">Attendance not logged yet.</p>' : '<ul class="list">' + who + '</ul>';
 
     var moments = (ep.moments || []).map(function (mo) { return '<li class="moment">' + avatarHTML(mo.who, 32) + '<span>' + esc(mo.text) + '</span></li>'; }).join('');
     var momentsBlock = moments
       ? '<ul class="list">' + moments + '</ul>'
       : '<p class="empty">' + (isFinale ? 'Still to come.' : 'Nothing logged for ' + m + ' yet. New jobs, babies, trips, big news: add it so the season remembers.') + '</p>';
 
-    var photos = ep.photos || (isFinale ? [] : [{ label: 'Photo' }, { label: 'Photo' }, { label: 'Photo' }]);
+    var photos = ep.photos || [];
     var photoBlock = photos.length ? '<section><h3>From the night</h3><div class="photos">' + photos.map(function (ph, n) {
       var t = TINTS[(n + i) % 5];
       if (ph.src) {
@@ -352,7 +370,7 @@
       }
       return '<figure class="' + (n === 0 ? 'wide' : '') + '" style="background:' + t[0] + ';color:' + t[1] + '">' +
         ICON.cam + '<figcaption>' + esc(ph.label) + '</figcaption></figure>';
-    }).join('') + '</div></section>' : '';
+    }).join('') + '</div></section>' : (isFinale ? '' : '<section><h3>From the night</h3><p class="empty">No photos yet.</p></section>');
 
     sheet.innerHTML =
       '<div class="sheet-head"><span class="grab" aria-hidden="true"></span>' +
@@ -362,8 +380,8 @@
           '<div><span class="cup">' + esc(ep.cup) + (isFinale ? ' · not yet minted' : '') + '</span><h2 id="ep-h">' + esc(title) + '</h2></div></div>' +
         '<ul class="facts"><li>' + ICON.date + esc(date) + '</li><li>' + ICON.place + esc(place) + '</li><li>' + ICON.host + esc(host) + '</li></ul>' +
       '</div>' +
-      '<div class="sheet-body"><p>' + esc(blurb) + '</p>' +
-        '<section><h3>' + (isFinale ? 'The hosting race' : 'Who made it') + '</h3><ul class="list">' + who + '</ul></section>' +
+      '<div class="sheet-body">' + (blurb ? '<p>' + esc(blurb) + '</p>' : '') +
+        '<section><h3>' + (isFinale ? 'The hosting race' : 'Who made it') + '</h3>' + whoBlock + '</section>' +
         '<section><h3>The month that was</h3>' + momentsBlock + '</section>' +
         photoBlock +
       '</div>';
