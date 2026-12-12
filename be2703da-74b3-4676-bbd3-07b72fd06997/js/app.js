@@ -33,6 +33,7 @@
     illusion:   { base: '#D2557A', dark: '#9C3456', d: 'M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0M12 12a4 4 0 1 1 4-4M12 12a7 7 0 1 0 7 2M3 21l4-4M21 3l-4 4' },
     bullseye:   { base: '#C8442F', dark: '#932E1E', d: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10zM12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2zM16 8l5-5M18 3h3v3' },
     hourglass:  { base: '#4A5FB0', dark: '#2F3F80', d: 'M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9M10 18h4' },
+    mystery:    { base: '#6E4B8F', dark: '#4A2F63', d: 'M10 10m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0M14.5 14.5L21 21M8 8.5a2 2 0 1 1 2.5 2c-.5.2-.5.7-.5 1.2M10 14h.01' },
     finale:     { base: '#E8B84A', dark: '#B08420', d: 'M3 19h18M4 16l-1-9 5 4 4-7 4 7 5-4-1 9z' }
   };
 
@@ -348,6 +349,10 @@
       ? misses.map(function (x, n) { return '<li>' + avatarHTML(x.name, 32) + '<span class="name">' + esc(x.name) + '</span><span class="pill" style="background:' + (n === 0 ? '#FFE9C2' : '#F3EFE8') + ';color:#1D1A2F">' + x.n + ' missed</span></li>'; }).join('')
       : !ep.went ? null : people.map(function (p) {
           var ok = p.att[i];
+          var part = ep.partial && ep.partial[p.name];
+          if (!ok && part) {
+            return '<li style="opacity:0.85">' + avatarHTML(p.name, 32) + '<span class="name">' + esc(p.name) + '</span><span class="pill" style="background:#FFF1D6;color:#7A4E0A">' + esc(part) + '</span></li>';
+          }
           return '<li style="opacity:' + (ok ? 1 : 0.6) + '">' + avatarHTML(p.name, 32) + '<span class="name">' + esc(p.name) + '</span><span class="pill" style="background:' + (ok ? '#D8EEEA' : '#EFECF2') + ';color:' + (ok ? '#17635E' : '#5B576B') + '">' + (ok ? 'Made it' : 'Elsewhere') + '</span></li>';
         }).join('') + (ep.guests || []).map(function (g) {
           return '<li>' + avatarHTML(g, 32) + '<span class="name">' + esc(g) + '</span><span class="pill" style="background:#FFF1D6;color:#7A4E0A">Guest</span></li>';
@@ -370,7 +375,7 @@
       }
       return '<figure class="' + (n === 0 ? 'wide' : '') + '" style="background:' + t[0] + ';color:' + t[1] + '">' +
         ICON.cam + '<figcaption>' + esc(ph.label) + '</figcaption></figure>';
-    }).join('') + '</div></section>' : (isFinale ? '' : '<section><h3>From the night</h3><p class="empty">No photos yet.</p></section>');
+    }).join('') + '</div></section>' : (isFinale ? '' : '<section><h3>From the night</h3><p class="empty">' + esc(ep.photosNote || 'No photos yet.') + '</p></section>');
 
     sheet.innerHTML =
       '<div class="sheet-head"><span class="grab" aria-hidden="true"></span>' +
