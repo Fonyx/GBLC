@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync, readdirSync, statSync, mkdirSync, rmSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { bust } from './bust.mjs';
 import { deriveKey, newSalt, b64, encryptText, decryptText, encryptBytes, decryptBytes, mediaName, mediaRefs, askPassword, ITERATIONS } from './crypto.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -53,8 +54,5 @@ for (const f of refs) {
   writeFileSync(join(out, await mediaName(saltB64, f)), sealed);
 }
 writeFileSync(prevLock, JSON.stringify([...currentNames]));
-// Cache-bust the scripts so phones pick up the new data straight away.
-const idx = join(root, site, 'index.html');
-const v = saltB64.replace(/[^a-zA-Z0-9]/g, '').slice(0, 10);
-writeFileSync(idx, readFileSync(idx, 'utf8').replace(/(js\/(?:data\.enc|gate|app)\.js)(\?v=[^"']*)?/g, '$1?v=' + v));
+bust(root);
 console.log('Locked → ' + site + '/js/data.enc.js and ' + refs.length + ' photo(s) in ' + site + '/media/');

@@ -300,8 +300,8 @@
   }
 
   // ---- Play / scrub ----
-  function stop() { playing = false; follow = false; cancelAnimationFrame(raf); playBtn.classList.remove('is-playing'); playBtn.setAttribute('aria-label', 'Play the season'); }
-  var resumeOnClose = false;
+  function stop() { if (arrivalTimer) { clearTimeout(arrivalTimer); arrivalTimer = null; } playing = false; follow = false; cancelAnimationFrame(raf); playBtn.classList.remove('is-playing'); playBtn.setAttribute('aria-label', 'Play the season'); }
+  var resumeOnClose = false, arrivalTimer = null, ARRIVAL_PAUSE = 1800;
   function step(ts) {
     if (!playing) return;
     var dt = lastTs ? Math.min(100, ts - lastTs) : 16; lastTs = ts;
@@ -310,10 +310,16 @@
     // Arriving at a stop: pause, open that episode, and carry on when it's closed.
     var arrive = Math.floor(T + 1e-9);
     if (arrive >= 0 && arrive > prevT - 1e-9 && prevT < arrive) {
+      // Hold at the stop for a moment so you can see who's in the cup and who's off on a detour,
+      // then open the episode. The walk carries on when the card is closed.
       T = arrive;
       render();
-      openEpisode(arrive);
-      resumeOnClose = arrive < LAST;
+      arrivalTimer = setTimeout(function () {
+        arrivalTimer = null;
+        playing = false;
+        openEpisode(arrive);
+        resumeOnClose = arrive < LAST;
+      }, ARRIVAL_PAUSE);
       return;
     }
     render();
@@ -408,11 +414,10 @@
           '<div><span class="cup">' + esc(ep.cup) + ((isFinale && !finaleDone) ? ' · not yet minted' : '') + '</span><h2 id="ep-h">' + esc(title) + '</h2></div></div>' +
         '<ul class="facts"><li>' + ICON.date + esc(date) + '</li><li>' + ICON.place + esc(place) + '</li><li>' + ICON.host + esc(host) + '</li></ul>' +
       '</div>' +
-      '<div class="sheet-body">' + (blurb ? '<p>' + esc(blurb) + '</p>' : '') +
+      '<div class="sheet-body">' + photoBlock + (blurb ? '<p>' + esc(blurb) + '</p>' : '') +
         '<section><h3>' + ((isFinale && !finaleDone) ? 'The hosting race' : 'Who made it') + '</h3>' + whoBlock + '</section>' +
         (finaleDone ? '<section><h3>The final hosting race</h3>' + race + '</section>' : '') +
         '<section><h3>The month that was</h3>' + momentsBlock + '</section>' +
-        photoBlock +
       '</div>';
     sheet.setAttribute('aria-labelledby', 'ep-h');
     Array.prototype.forEach.call(sheet.querySelectorAll('.photo-btn'), function (b) {

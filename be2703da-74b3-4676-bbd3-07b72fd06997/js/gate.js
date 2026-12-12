@@ -53,7 +53,9 @@
     gate.hidden = true;
     document.body.classList.remove('locked');
     var s = document.createElement('script');
-    s.src = 'js/app.js?v=' + encodeURIComponent(box.salt.replace(/[^a-zA-Z0-9]/g, '').slice(0, 10));
+    var me = document.querySelector('script[src*="js/gate.js"]');
+    var v = me && /[?&]v=([^&]+)/.exec(me.getAttribute('src'));
+    s.src = 'js/app.js' + (v ? '?v=' + v[1] : '');
     document.body.appendChild(s);
   }
   function saved() { try { return localStorage.getItem(STORE); } catch (e) { return null; } }
