@@ -21,7 +21,28 @@
         base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
     });
   }
+  var KEY = null, mediaCache = {};
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf).slice(0, 16), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  // Photos ship encrypted too: fetch media/<hash>.bin, decrypt with the same key, hand back a blob URL.
+  window.GBLC_MEDIA = function (file) {
+    if (mediaCache[file]) return mediaCache[file];
+    var type = /\.png$/i.test(file) ? 'image/png' : /\.webp$/i.test(file) ? 'image/webp' : /\.gif$/i.test(file) ? 'image/gif' : 'image/jpeg';
+    mediaCache[file] = crypto.subtle.digest('SHA-256', new TextEncoder().encode(box.salt + ':' + file)).then(function (h) {
+      return fetch('media/' + hex(h) + '.bin');
+    }).then(function (r) {
+      if (!r.ok) throw new Error('Missing photo ' + file);
+      return r.arrayBuffer();
+    }).then(function (buf) {
+      var u = new Uint8Array(buf);
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, KEY, u.slice(12));
+    }).then(function (pt) {
+      return URL.createObjectURL(new Blob([pt], { type: type }));
+    });
+    mediaCache[file].catch(function () { delete mediaCache[file]; });
+    return mediaCache[file];
+  };
   function open(key) {
+    KEY = key;
     return crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.ct)).then(function (pt) {
       return new TextDecoder().decode(pt);
     });
