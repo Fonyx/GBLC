@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1D1A2F">
+<title>GBLC · Season 2 (2026)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="locked">
+<div class="app">
+  <div class="gate" id="gate">
+    <img class="gate-art" src="assets/map.svg" alt="">
+    <form class="gate-card" id="gate-form" autocomplete="on">
+      <span class="badge big">GBLC</span>
+      <h1 class="gate-title">Members only</h1>
+      <p class="gate-sub">Enter the club password to open the season map.</p>
+      <input type="text" name="username" value="GBLC" autocomplete="username" hidden>
+      <label for="gate-pw" class="gate-label">Password</label>
+      <input id="gate-pw" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required>
+      <label class="gate-check"><input type="checkbox" id="gate-remember" checked> Remember on this device</label>
+      <button type="submit" id="gate-btn">Unlock</button>
+      <p class="gate-err" id="gate-err" role="alert" aria-live="assertive"></p>
+    </form>
+  </div>
+
+  <header class="top">
+    <span class="badge">GBLC</span>
+    <div class="titles">
+      <span class="eyebrow">Good Bad Luck Club</span>
+      <h1>Season 2 · 2026</h1>
+    </div>
+  </header>
+
+  <main class="scroller" id="scroller">
+    <div class="map" id="map" role="img" aria-label="Season 2 (2026) expedition map">
+      <img class="art" src="assets/map.svg" alt="" width="390" height="1040">
+      <svg class="trails" id="trails" viewBox="0 0 390 1040" aria-hidden="true"></svg>
+      <div id="stops"></div>
+      <div id="avatars"></div>
+    </div>
+  </main>
+
+  <section class="bar" aria-label="Play through the season">
+    <div class="bar-row">
+      <button type="button" class="play" id="play" aria-label="Play the season">
+        <svg class="i-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        <svg class="i-pause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+      </button>
+      <div class="now">
+        <label for="when" id="nowTitle"></label>
+        <span id="nowSub"></span>
+      </div>
+    </div>
+    <input id="when" type="range" min="-100" max="1000" step="1" value="1000">
+    <div class="ticks" id="ticks" aria-hidden="true"></div>
+  </section>
+
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="sheet" id="sheet" hidden aria-modal="true" role="dialog"></aside>
+</div>
+<script src="js/data.enc.js"></script>
+<script src="js/gate.js"></script>
+</body>
+</html>

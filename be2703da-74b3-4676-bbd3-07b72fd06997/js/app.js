@@ -1,0 +1,375 @@
+(function () {
+  'use strict';
+  var D = window.GBLC;
+  var W = 390, H = 1040;
+  var PLAYED = D.people[0].att.length;          // episodes played so far
+  var LAST = PLAYED - 1;                         // index of the latest one
+  // The season climbs: January on the beach at the bottom, the finale at the summit temple.
+  var S = [[112,968],[280,912],[108,836],[282,770],[110,700],[282,634],[116,560],[280,492],[110,420],[282,356],[120,290],[200,112]];
+  var START = [56, 1016];
+  var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var MONTHS_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+  var MEDALS = {
+    feast:      { base: '#D9714A', dark: '#A6482A', d: 'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 4-3 7h3v11' },
+    tide:       { base: '#3D7FB8', dark: '#245A8A', d: 'M12 3v13M12 3l7 13h-7M12 6l-6 10h6M3 19c3 2 15 2 18 0' },
+    encore:     { base: '#C2537E', dark: '#8E3159', d: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6' },
+    summit:     { base: '#4E8B5F', dark: '#2F6340', d: 'M3 20l6-11 4 6 2-3 6 8zM8 11l1.5 1.5L11 11' },
+    culture:    { base: '#7C5BB0', dark: '#563A86', d: 'M3 9l9-5 9 5M5 9v9M10 9v9M14 9v9M19 9v9M3 20h18' },
+    arcade:     { base: '#2A9D9A', dark: '#1A6F6D', d: 'M7 8h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.5 1.7L14 13h-4l-1.5 1.7A3 3 0 0 1 3 13v-1a4 4 0 0 1 4-4zM8 10v4M6 12h4M16 11h.01M18 13h.01' },
+    starlight:  { base: '#3E4A9A', dark: '#252E6E', d: 'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10zM17 3v3M15.5 4.5h3' },
+    craft:      { base: '#8C8C2E', dark: '#5E5E1C', d: 'M12 3a9 9 0 0 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5 1-1.5 2-1.5h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8zM7.5 11h.01M10 7h.01M15 7h.01' },
+    fiesta:     { base: '#E46B5C', dark: '#B0453A', d: 'M4 20l5-13 8 8zM14 4v2M18 6l-1.5 1.5M20 10h-2M15 9l3-3' },
+    wanderlust: { base: '#E0A33A', dark: '#B07816', d: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18' },
+    wildcard:   { base: '#2B2740', dark: '#14121F', d: 'M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-2-4-6-3-4 0M12 7c2-4 6-3 4 0', ink: '#E8B84A' },
+    finale:     { base: '#E8B84A', dark: '#B08420', d: 'M3 19h18M4 16l-1-9 5 4 4-7 4 7 5-4-1 9z' }
+  };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function el(html) { var t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; }
+  function pctX(x) { return (x / W * 100) + '%'; }
+  function pctY(y) { return (y / H * 100) + '%'; }
+  function person(name) { for (var i = 0; i < D.people.length; i++) if (D.people[i].name === name) return D.people[i]; return null; }
+
+  function medalHTML(kind, size, earned, label) {
+    var k = MEDALS[kind] || MEDALS.wildcard;
+    var base = earned ? k.base : '#E4E0EA', dark = earned ? k.dark : '#D6D0DD';
+    var face = earned ? 'radial-gradient(circle at 32% 28%, rgba(255,255,255,0.38), rgba(255,255,255,0) 58%), ' + base : '#EFECF2';
+    var ring = (size >= 48 ? '1.5px' : '1px') + ' dashed ' + (earned ? 'rgba(255,255,255,0.6)' : '#C9C3D2');
+    var ink = earned ? (k.ink || '#FFFFFF') : '#A9A2B5';
+    var shadow = earned ? '0 ' + Math.max(1, Math.round(size / 24)) + 'px ' + Math.max(2, Math.round(size / 10)) + 'px rgba(29,26,47,0.22)' : 'none';
+    var icon = Math.round(size * 0.4);
+    return '<div class="medal" role="img" aria-label="' + esc(label) + '" style="width:' + size + 'px;height:' + size + 'px;background:repeating-conic-gradient(' + base + ' 0deg 7.5deg, ' + dark + ' 7.5deg 15deg);box-shadow:' + shadow + '">' +
+      '<div class="face" style="background:' + face + '"><div class="ring" style="border:' + ring + '"></div>' +
+      '<svg aria-hidden="true" width="' + icon + '" height="' + icon + '" viewBox="0 0 24 24" fill="none" stroke="' + ink + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + k.d + '"/></svg></div></div>';
+  }
+
+  function avatarHTML(name, size) {
+    var p = person(name) || { color: '#5B576B', tint: '#EFECF2', ink: '#1D1A2F', initials: String(name).slice(0, 2), photo: '' };
+    var ringW = Math.max(2, Math.round(size * 0.07)), gap = Math.max(1, Math.round(size * 0.035));
+    var shadow = '0 ' + Math.max(1, Math.round(size / 20)) + 'px ' + Math.max(2, Math.round(size / 8)) + 'px rgba(29,26,47,0.25)';
+    var inner = p.photo
+      ? '<img src="' + esc(p.photo) + '" alt="">'
+      : '<span class="initials" style="font-size:' + Math.round(size * 0.36) + 'px;color:' + p.ink + '">' + esc(p.initials) + '</span>';
+    return '<div class="avatar" role="img" aria-label="' + esc(name) + '" style="width:' + size + 'px;height:' + size + 'px;background:' + p.color + ';padding:' + ringW + 'px;box-shadow:' + shadow + '">' +
+      '<div class="inner" style="border-width:' + gap + 'px;background:' + p.tint + '">' + inner + '</div></div>';
+  }
+
+  // ---- Trails (deterministic, so everyone sees the same map) ----
+  function rnd(seed) {
+    var t = (seed * 2654435761 + 0x6D2B79F5) | 0;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function clamp(p) { return [Math.min(W - 16, Math.max(16, p[0])), Math.min(H - 16, Math.max(16, p[1]))]; }
+
+  function buildTrail(att, k, wander) {
+    var a = k * 1.2566, lane = [Math.cos(a) * 5, Math.sin(a) * 5];
+    var items = [{ p: [START[0] + lane[0], START[1] + lane[1]], t: -1 }];
+    var prev = items[0].p;
+    for (var i = 0; i < att.length; i++) {
+      var s = [S[i][0] + lane[0], S[i][1] + lane[1]];
+      var next = S[Math.min(i + 1, S.length - 1)];
+      var dx = next[0] - prev[0], dy = next[1] - prev[1];
+      var len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+      var target = s;
+      if (!att[i]) {
+        var dist = wander * (0.75 + (k % 3) * 0.2 + rnd(k * 17 + i * 3) * 0.15);
+        var pref = k % 2 ? 1 : -1, sg = pref, opts = [pref, -pref];
+        for (var c = 0; c < 2; c++) {
+          var tx = s[0] - dy * opts[c] * dist, ty = s[1] + dx * opts[c] * dist;
+          if (tx > 30 && tx < W - 30 && ty > 30 && ty < H - 30) { sg = opts[c]; break; }
+        }
+        var along = (k - 2) * 12;
+        target = clamp([s[0] - dy * sg * dist + dx * along, s[1] + dx * sg * dist + dy * along]);
+      }
+      var mx = target[0] - prev[0], my = target[1] - prev[1], ml = Math.hypot(mx, my) || 1;
+      var bend = (rnd(k * 7 + i * 13) - 0.5) * 36;
+      items.push({ p: clamp([(prev[0] + target[0]) / 2 - my / ml * bend, (prev[1] + target[1]) / 2 + mx / ml * bend]), t: null });
+      items.push({ p: target, t: i });
+      if (!att[i] && i < att.length - 1) {
+        var sg2 = rnd(k * 3 + i * 5) > 0.5 ? 1 : -1, px = -dy * sg2, py = dx * sg2;
+        var r = 9 + rnd(k * 11 + i * 13) * 6, C = [target[0] + px * r, target[1] + py * r];
+        items.push({ p: clamp([C[0] + dx * r, C[1] + dy * r]), t: null });
+        items.push({ p: clamp([C[0] + px * r, C[1] + py * r]), t: null });
+        items.push({ p: clamp([C[0] - dx * r, C[1] - dy * r]), t: null });
+      }
+      prev = target;
+    }
+    var P = items.map(function (it) { return it.p; });
+    var xs = [], ys = [], knotAt = [], N = 10;
+    for (var j = 0; j < P.length - 1; j++) {
+      var p0 = P[j - 1] || P[j], p1 = P[j], p2 = P[j + 1], p3 = P[j + 2] || p2;
+      var c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      var c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      if (items[j].t !== null) knotAt.push([xs.length, items[j].t]);
+      for (var q = 0; q < N; q++) {
+        var u = q / N, v = 1 - u;
+        xs.push(v*v*v*p1[0] + 3*v*v*u*c1[0] + 3*v*u*u*c2[0] + u*u*u*p2[0]);
+        ys.push(v*v*v*p1[1] + 3*v*v*u*c1[1] + 3*v*u*u*c2[1] + u*u*u*p2[1]);
+      }
+    }
+    var last = P[P.length - 1];
+    if (items[items.length - 1].t !== null) knotAt.push([xs.length, items[items.length - 1].t]);
+    xs.push(last[0]); ys.push(last[1]);
+    var L = [0];
+    for (var m = 1; m < xs.length; m++) L.push(L[m - 1] + Math.hypot(xs[m] - xs[m - 1], ys[m] - ys[m - 1]));
+    var ts = new Array(xs.length).fill(knotAt[knotAt.length - 1][1]);
+    for (var z = 0; z < knotAt.length - 1; z++) {
+      var ia = knotAt[z][0], ta = knotAt[z][1], ib = knotAt[z + 1][0], tb = knotAt[z + 1][1];
+      var span = (L[ib] - L[ia]) || 1;
+      for (var w = ia; w <= ib; w++) ts[w] = ta + (L[w] - L[ia]) / span * (tb - ta);
+    }
+    var d = 'M' + f(xs[0]) + ' ' + f(ys[0]);
+    for (var n = 1; n < xs.length; n++) d += 'L' + f(xs[n]) + ' ' + f(ys[n]);
+    return { xs: xs, ys: ys, ts: ts, dFull: d };
+  }
+  function f(n) { return Math.round(n * 10) / 10; }
+  function at(tr, T) {
+    var xs = tr.xs, ys = tr.ys, ts = tr.ts;
+    if (T <= ts[0]) return { x: xs[0], y: ys[0], j: 0 };
+    for (var i = 0; i < ts.length - 1; i++) {
+      if (T >= ts[i] && T <= ts[i + 1]) {
+        var u = ts[i + 1] > ts[i] ? (T - ts[i]) / (ts[i + 1] - ts[i]) : 1;
+        return { x: xs[i] + (xs[i + 1] - xs[i]) * u, y: ys[i] + (ys[i + 1] - ys[i]) * u, j: i };
+      }
+    }
+    var n = xs.length - 1;
+    return { x: xs[n], y: ys[n], j: n };
+  }
+
+  // ---- Build the DOM once ----
+  var people = D.people;
+  var built = people.map(function (p, k) { return buildTrail(p.att, k, D.wander || 45); });
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  var trailsSvg = document.getElementById('trails');
+  var doneEls = people.map(function (p, k) {
+    var full = document.createElementNS(SVGNS, 'path');
+    full.setAttribute('d', built[k].dFull); full.setAttribute('fill', 'none'); full.setAttribute('stroke', p.color);
+    full.setAttribute('stroke-width', '2.5'); full.setAttribute('stroke-dasharray', '2 7'); full.setAttribute('stroke-linecap', 'round'); full.setAttribute('opacity', '0.55');
+    var halo = document.createElementNS(SVGNS, 'path');
+    halo.setAttribute('fill', 'none'); halo.setAttribute('stroke', '#FFFFFF'); halo.setAttribute('stroke-width', '9');
+    halo.setAttribute('stroke-linecap', 'round'); halo.setAttribute('stroke-linejoin', 'round'); halo.setAttribute('opacity', '0.85');
+    var line = document.createElementNS(SVGNS, 'path');
+    line.setAttribute('fill', 'none'); line.setAttribute('stroke', p.color); line.setAttribute('stroke-width', '4.5');
+    line.setAttribute('stroke-dasharray', p.dash); line.setAttribute('stroke-linecap', p.cap); line.setAttribute('stroke-linejoin', 'round');
+    trailsSvg.appendChild(full); trailsSvg.appendChild(halo); trailsSvg.appendChild(line);
+    return [halo, line];
+  });
+
+  var stopsBox = document.getElementById('stops');
+  var stopEls = D.episodes.map(function (ep, i) {
+    var b = el('<button type="button" class="stop" aria-pressed="false" aria-label="Open episode ' + (i + 1) + ', ' + MONTHS_LONG[i] + ': ' + esc(ep.cup) + '">' +
+      '<span class="medal-wrap"></span><span class="tag">E' + (i + 1) + ' · ' + MONTHS[i] + '</span></button>');
+    b.style.left = pctX(S[i][0]); b.style.top = pctY(S[i][1]);
+    b.addEventListener('click', function () { openEpisode(i); });
+    stopsBox.appendChild(b);
+    return { btn: b, wrap: b.querySelector('.medal-wrap'), minted: null };
+  });
+
+  var avBox = document.getElementById('avatars');
+  var avEls = people.map(function (p) {
+    var w = el('<div class="walker"><span class="away" hidden style="color:' + p.color + '"><span>' + esc(p.name) + ' · elsewhere</span></span><div class="av"></div></div>');
+    avBox.appendChild(w);
+    return { node: w, av: w.querySelector('.av'), away: w.querySelector('.away'), size: -1 };
+  });
+
+  var ticksBox = document.getElementById('ticks');
+  var tickEls = [];
+  for (var v = -1; v < PLAYED; v++) {
+    var s = el('<span>' + (v < 0 ? '·' : MONTHS[v].charAt(0)) + '</span>');
+    s.style.left = ((v + 1) / PLAYED * 100) + '%';
+    ticksBox.appendChild(s); tickEls.push(s);
+  }
+
+  var slider = document.getElementById('when');
+  slider.max = String(LAST * 100);
+  var playBtn = document.getElementById('play');
+  var nowTitle = document.getElementById('nowTitle'), nowSub = document.getElementById('nowSub');
+  var mapEl = document.getElementById('map');
+
+  // ---- State ----
+  var T = LAST, playing = false, raf = 0, lastTs = 0, sel = null, follow = false;
+  var scroller = document.getElementById('scroller');
+  var Wn = 0.3;
+
+  function render() {
+    var raw = built.map(function (tr) { return at(tr, T); });
+    people.forEach(function (p, k) {
+      var tr = built[k], cur = raw[k];
+      var d = 'M' + f(tr.xs[0]) + ' ' + f(tr.ys[0]);
+      for (var i = 1; i <= cur.j; i++) d += 'L' + f(tr.xs[i]) + ' ' + f(tr.ys[i]);
+      d += 'L' + f(cur.x) + ' ' + f(cur.y);
+      doneEls[k][0].setAttribute('d', d); doneEls[k][1].setAttribute('d', d);
+    });
+
+    var iNow = Math.round(T), dtNow = Math.abs(T - iNow);
+    var pos = raw.map(function (r, k) {
+      var best = 1e9;
+      for (var i = 0; i < PLAYED; i++) best = Math.min(best, Math.hypot(r.x - S[i][0], r.y - S[i][1]));
+      var near = Math.max(0, Math.min(1, 1 - best / 50));
+      var ang = -Math.PI / 2 + k * (2 * Math.PI / people.length), rad = 12 + 14 * near;
+      return [r.x + Math.cos(ang) * rad, r.y + Math.sin(ang) * rad];
+    });
+    people.forEach(function (p, k) {
+      var minD = 1e9;
+      pos.forEach(function (q, m) { if (m !== k) minD = Math.min(minD, Math.hypot(q[0] - pos[k][0], q[1] - pos[k][1])); });
+      var grow = Math.max(0, Math.min(1, (minD - 24) / 50));
+      var atEvent = iNow >= 0 && iNow <= LAST && dtNow < Wn;
+      var absorb = atEvent && p.att[iNow] ? 1 - dtNow / Wn : 0;
+      var away = atEvent && !p.att[iNow] && dtNow < 0.4;
+      var x = pos[k][0], y = pos[k][1];
+      if (absorb > 0) { x += (S[iNow][0] - x) * absorb; y += (S[iNow][1] - y) * absorb; }
+      var size = Math.round((22 + 12 * grow) * (1 - absorb));
+      var a = avEls[k];
+      a.node.style.left = pctX(x); a.node.style.top = pctY(y);
+      a.node.style.zIndex = away ? 30 : 20 + k;
+      a.node.style.opacity = String(Math.max(0, 1 - absorb * 0.6));
+      a.node.style.display = size >= 6 ? '' : 'none';
+      a.away.hidden = !away;
+      if (size !== a.size && size >= 6) { a.av.innerHTML = avatarHTML(p.name, size); a.size = size; }
+    });
+
+    stopEls.forEach(function (st, i) {
+      var dt = Math.abs(T - i);
+      var flash = i <= LAST && dt < Wn ? 1 - dt / Wn : 0;
+      var minted = i <= LAST && T >= i - 0.02;
+      if (minted !== st.minted) { st.wrap.innerHTML = medalHTML(D.episodes[i].kind, 42, minted, D.episodes[i].cup); st.minted = minted; }
+      st.wrap.style.transform = 'scale(' + (1 + 0.22 * flash) + ')';
+      st.wrap.style.boxShadow = flash > 0
+        ? '0 0 0 ' + Math.round(3 + 7 * flash) + 'px rgba(255,226,150,' + (0.35 + 0.5 * flash).toFixed(2) + '), 0 0 ' + Math.round(14 + 24 * flash) + 'px rgba(255,190,60,' + (0.5 * flash).toFixed(2) + ')'
+        : (sel === i ? '0 0 0 3px #1D1A2F' : 'none');
+      st.btn.setAttribute('aria-pressed', sel === i ? 'true' : 'false');
+    });
+
+    // While playing or scrubbing, keep the group in view.
+    if (follow) {
+      var meanY = raw.reduce(function (s2, r) { return s2 + r.y; }, 0) / raw.length;
+      var target = meanY / H * mapEl.offsetHeight - scroller.clientHeight / 2;
+      scroller.scrollTop += (target - scroller.scrollTop) * (playing ? 0.12 : 1);
+    }
+
+    var title, sub;
+    if (T < -0.15) { title = 'Previously on the GBLC…'; sub = 'Everyone at base camp, January ahead'; }
+    else if (dtNow < 0.15 && iNow <= LAST) {
+      var here = people.filter(function (p) { return p.att[iNow]; }).map(function (p) { return p.name; });
+      var gone = people.filter(function (p) { return !p.att[iNow]; }).map(function (p) { return p.name; });
+      title = 'E' + (iNow + 1) + ' · ' + MONTHS_LONG[iNow] + ' · ' + D.episodes[iNow].cup;
+      sub = here.length + ' made it' + (gone.length ? ' · ' + gone.join(' & ') + ' elsewhere' : ' · the full crew');
+    } else {
+      var nx = Math.min(LAST, Math.ceil(T));
+      title = 'On the road to E' + (nx + 1) + ' · ' + MONTHS_LONG[nx];
+      sub = 'Next up: ' + D.episodes[nx].cup;
+    }
+    nowTitle.textContent = title; nowSub.textContent = sub;
+    mapEl.setAttribute('aria-label', D.season + ' (' + D.year + ') expedition map, climbing from the beach to the summit temple. ' + title + '. ' + sub + '.');
+    tickEls.forEach(function (t, n) { t.classList.toggle('on', dtNow < 0.15 && n - 1 === iNow); });
+    if (document.activeElement !== slider) slider.value = String(Math.round(T * 100));
+  }
+
+  // ---- Play / scrub ----
+  function stop() { playing = false; follow = false; cancelAnimationFrame(raf); playBtn.classList.remove('is-playing'); playBtn.setAttribute('aria-label', 'Play the season'); }
+  function step(ts) {
+    if (!playing) return;
+    var dt = lastTs ? Math.min(100, ts - lastTs) : 16; lastTs = ts;
+    T = Math.min(LAST, T + dt / 2000);      // one month every 2 seconds
+    render();
+    if (T >= LAST) { stop(); return; }
+    raf = requestAnimationFrame(step);
+  }
+  playBtn.addEventListener('click', function () {
+    if (playing) { stop(); return; }
+    if (T >= LAST) T = -1;
+    closeEpisode();
+    playing = true; lastTs = 0; follow = true;
+    playBtn.classList.add('is-playing'); playBtn.setAttribute('aria-label', 'Pause');
+    raf = requestAnimationFrame(step);
+  });
+  slider.addEventListener('input', function () { stop(); follow = true; T = Number(slider.value) / 100; render(); follow = false; });
+  // Let people scroll freely once they touch the map.
+  ['wheel', 'touchstart'].forEach(function (ev) { scroller.addEventListener(ev, function () { if (!playing) follow = false; }, { passive: true }); });
+
+  // ---- Episode sheet ----
+  var sheet = document.getElementById('sheet'), scrim = document.getElementById('scrim');
+  var lastFocus = null;
+  var ICON = {
+    date: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
+    place: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg>',
+    host: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+    cam: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'
+  };
+  var TINTS = [['#F6D9A8', '#6B4A12'], ['#CFE7E2', '#17635E'], ['#FBE3D6', '#8A3A16'], ['#E2DCF2', '#4B3D85'], ['#D8EEEA', '#17635E']];
+
+  function openEpisode(i) {
+    stop();
+    sel = i;
+    if (i <= LAST) T = i;
+    var ep = D.episodes[i];
+    var isFinale = !!ep.finale;
+    var misses = people.map(function (p) { return { name: p.name, n: p.att.filter(function (x) { return !x; }).length }; })
+      .sort(function (a, b) { return b.n - a.n; });
+    var m = MONTHS_LONG[i];
+    var title = ep.title || (isFinale ? 'Season finale' : '[' + m + ' episode]');
+    var date = ep.date || '[date] ' + m;
+    var place = ep.place || (isFinale ? 'Location: [the host decides]' : '[Venue], [City]');
+    var host = ep.host || (isFinale ? 'Hosting: ' + misses[0].name + ' (most misses so far)' : 'Planned in secret by [Host]');
+    var blurb = ep.blurb || (isFinale
+      ? 'The last catch-up of the season, at the top of the mountain, hosted by whoever has missed the most. Everyone earns the Finale Crown just by turning up.'
+      : '[What the surprise was, and the moment everyone will remember.]');
+
+    var who = isFinale
+      ? misses.map(function (x, n) { return '<li>' + avatarHTML(x.name, 32) + '<span class="name">' + esc(x.name) + '</span><span class="pill" style="background:' + (n === 0 ? '#FFE9C2' : '#F3EFE8') + ';color:#1D1A2F">' + x.n + ' missed</span></li>'; }).join('')
+      : people.map(function (p) {
+          var ok = p.att[i];
+          return '<li style="opacity:' + (ok ? 1 : 0.6) + '">' + avatarHTML(p.name, 32) + '<span class="name">' + esc(p.name) + '</span><span class="pill" style="background:' + (ok ? '#D8EEEA' : '#EFECF2') + ';color:' + (ok ? '#17635E' : '#5B576B') + '">' + (ok ? 'Made it' : 'Elsewhere') + '</span></li>';
+        }).join('');
+
+    var moments = (ep.moments || []).map(function (mo) { return '<li class="moment">' + avatarHTML(mo.who, 32) + '<span>' + esc(mo.text) + '</span></li>'; }).join('');
+    var momentsBlock = moments
+      ? '<ul class="list">' + moments + '</ul>'
+      : '<p class="empty">' + (isFinale ? 'Still to come.' : 'Nothing logged for ' + m + ' yet. New jobs, babies, trips, big news: add it so the season remembers.') + '</p>';
+
+    var photos = ep.photos || (isFinale ? [] : [{ label: 'Photo' }, { label: 'Photo' }, { label: 'Photo' }]);
+    var photoBlock = photos.length ? '<section><h3>From the night</h3><div class="photos">' + photos.map(function (ph, n) {
+      var t = TINTS[(n + i) % 5];
+      return '<figure class="' + (n === 0 ? 'wide' : '') + '" style="background:' + t[0] + ';color:' + t[1] + '">' +
+        (ph.src ? '<img src="' + esc(ph.src) + '" alt="' + esc(ph.label) + '">' : ICON.cam + '<figcaption>' + esc(ph.label) + '</figcaption>') + '</figure>';
+    }).join('') + '</div></section>' : '';
+
+    sheet.innerHTML =
+      '<div class="sheet-head"><span class="grab" aria-hidden="true"></span>' +
+        '<div class="sheet-row"><span class="sheet-eyebrow">S2 · E' + (i + 1) + ' · ' + m + ' ' + D.year + '</span>' +
+        '<button type="button" class="close" aria-label="Close episode"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+        '<div class="ep-title">' + medalHTML(ep.kind, 72, !isFinale, ep.cup) +
+          '<div><span class="cup">' + esc(ep.cup) + (isFinale ? ' · not yet minted' : '') + '</span><h2 id="ep-h">' + esc(title) + '</h2></div></div>' +
+        '<ul class="facts"><li>' + ICON.date + esc(date) + '</li><li>' + ICON.place + esc(place) + '</li><li>' + ICON.host + esc(host) + '</li></ul>' +
+      '</div>' +
+      '<div class="sheet-body"><p>' + esc(blurb) + '</p>' +
+        '<section><h3>' + (isFinale ? 'The hosting race' : 'Who made it') + '</h3><ul class="list">' + who + '</ul></section>' +
+        '<section><h3>The month that was</h3>' + momentsBlock + '</section>' +
+        photoBlock +
+      '</div>';
+    sheet.setAttribute('aria-labelledby', 'ep-h');
+    sheet.hidden = false; scrim.hidden = false;
+    sheet.scrollTop = 0;
+    lastFocus = document.activeElement;
+    sheet.querySelector('.close').addEventListener('click', closeEpisode);
+    sheet.querySelector('.close').focus();
+    render();
+  }
+  function closeEpisode() {
+    if (sheet.hidden) return;
+    sheet.hidden = true; scrim.hidden = true; sel = null;
+    render();
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  scrim.addEventListener('click', closeEpisode);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeEpisode(); });
+
+  render();
+})();

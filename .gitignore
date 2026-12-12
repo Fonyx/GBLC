@@ -1,0 +1,4 @@
+# Readable season data. Only the encrypted copy (js/data.enc.js) is committed.
+private/
+node_modules/
+.DS_Store
