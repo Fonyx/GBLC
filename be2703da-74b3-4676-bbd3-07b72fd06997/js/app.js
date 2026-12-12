@@ -86,66 +86,63 @@
   }
   function clamp(p) { return [Math.min(W - 16, Math.max(16, p[0])), Math.min(H - 16, Math.max(16, p[1]))]; }
 
+  // One shared track runs through every stop. Whoever came to a month walks the shared track;
+  // whoever missed it walks their own detour out to a spot beside that stop and back.
+  function detourPoint(k, i, wander) {
+    var prev = i ? S[i - 1] : START, next = S[Math.min(i + 1, S.length - 1)], s = S[i];
+    var dx = next[0] - prev[0], dy = next[1] - prev[1];
+    var len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+    var dist = wander * (0.8 + (k % 3) * 0.25);
+    var pref = k % 2 ? 1 : -1, sg = pref, opts = [pref, -pref];
+    for (var c = 0; c < 2; c++) {
+      var tx = s[0] - dy * opts[c] * dist, ty = s[1] + dx * opts[c] * dist;
+      if (tx > 30 && tx < W - 30 && ty > 30 && ty < H - 30) { sg = opts[c]; break; }
+    }
+    var along = (k - (D.people.length - 1) / 2) * 10;
+    return clamp([s[0] - dy * sg * dist + dx * along, s[1] + dx * sg * dist + dy * along]);
+  }
+  // A gentle curve from a to b; the bend depends only on the segment, so shared segments match.
+  function segment(a, b, seed, out, t0, own) {
+    var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    var vx = b[0] - a[0], vy = b[1] - a[1], vl = Math.hypot(vx, vy) || 1;
+    var bend = (rnd(seed * 13 + 7) - 0.5) * 40;
+    var c = [mx - vy / vl * bend, my + vx / vl * bend];
+    var N = 24, startLen = out.xs.length;
+    for (var q = (startLen ? 1 : 0); q <= N; q++) {
+      var u = q / N, v = 1 - u;
+      out.xs.push(v * v * a[0] + 2 * v * u * c[0] + u * u * b[0]);
+      out.ys.push(v * v * a[1] + 2 * v * u * c[1] + u * u * b[1]);
+      out.own.push(own);
+      out.ts.push(t0 + u);
+    }
+  }
   function buildTrail(att, k, wander) {
-    var a = k * (2 * Math.PI / D.people.length), lane = [Math.cos(a) * 5, Math.sin(a) * 5];
-    var items = [{ p: [START[0] + lane[0], START[1] + lane[1]], t: -1 }];
-    var prev = items[0].p;
+    var out = { xs: [], ys: [], ts: [], own: [] };
+    var prev = START, prevOwn = false;
     for (var i = 0; i < att.length; i++) {
-      var s = [S[i][0] + lane[0], S[i][1] + lane[1]];
-      var next = S[Math.min(i + 1, S.length - 1)];
-      var dx = next[0] - prev[0], dy = next[1] - prev[1];
-      var len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
-      var target = s;
-      if (!att[i]) {
-        var dist = wander * (0.75 + (k % 3) * 0.2 + rnd(k * 17 + i * 3) * 0.15);
-        var pref = k % 2 ? 1 : -1, sg = pref, opts = [pref, -pref];
-        for (var c = 0; c < 2; c++) {
-          var tx = s[0] - dy * opts[c] * dist, ty = s[1] + dx * opts[c] * dist;
-          if (tx > 30 && tx < W - 30 && ty > 30 && ty < H - 30) { sg = opts[c]; break; }
-        }
-        var along = (k - 2) * 12;
-        target = clamp([s[0] - dy * sg * dist + dx * along, s[1] + dx * sg * dist + dy * along]);
-      }
-      var mx = target[0] - prev[0], my = target[1] - prev[1], ml = Math.hypot(mx, my) || 1;
-      var bend = (rnd(k * 7 + i * 13) - 0.5) * 36;
-      items.push({ p: clamp([(prev[0] + target[0]) / 2 - my / ml * bend, (prev[1] + target[1]) / 2 + mx / ml * bend]), t: null });
-      items.push({ p: target, t: i });
-      if (!att[i] && i < att.length - 1) {
-        var sg2 = rnd(k * 3 + i * 5) > 0.5 ? 1 : -1, px = -dy * sg2, py = dx * sg2;
-        var r = 9 + rnd(k * 11 + i * 13) * 6, C = [target[0] + px * r, target[1] + py * r];
-        items.push({ p: clamp([C[0] + dx * r, C[1] + dy * r]), t: null });
-        items.push({ p: clamp([C[0] + px * r, C[1] + py * r]), t: null });
-        items.push({ p: clamp([C[0] - dx * r, C[1] - dy * r]), t: null });
-      }
-      prev = target;
+      var miss = !att[i];
+      var target = miss ? detourPoint(k, i, wander) : S[i];
+      var own = miss || prevOwn;
+      segment(prev, target, own ? 1000 + k * 37 + i : i, out, i - 1, own);
+      prev = target; prevOwn = miss;
     }
-    var P = items.map(function (it) { return it.p; });
-    var xs = [], ys = [], knotAt = [], N = 10;
-    for (var j = 0; j < P.length - 1; j++) {
-      var p0 = P[j - 1] || P[j], p1 = P[j], p2 = P[j + 1], p3 = P[j + 2] || p2;
-      var c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-      var c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-      if (items[j].t !== null) knotAt.push([xs.length, items[j].t]);
-      for (var q = 0; q < N; q++) {
-        var u = q / N, v = 1 - u;
-        xs.push(v*v*v*p1[0] + 3*v*v*u*c1[0] + 3*v*u*u*c2[0] + u*u*u*p2[0]);
-        ys.push(v*v*v*p1[1] + 3*v*v*u*c1[1] + 3*v*u*u*c2[1] + u*u*u*p2[1]);
-      }
+    var d = 'M' + f(out.xs[0]) + ' ' + f(out.ys[0]);
+    for (var n = 1; n < out.xs.length; n++) d += 'L' + f(out.xs[n]) + ' ' + f(out.ys[n]);
+    out.dFull = d;
+    return out;
+  }
+  // Draw only the samples on a person's own detours (gaps where they're on the shared track).
+  function ownPath(tr, upto, cur) {
+    var d = '', on = false;
+    for (var n = 1; n < tr.xs.length; n++) {
+      if (tr.ts[n] > upto) break;
+      if (tr.own[n]) {
+        if (!on) { d += 'M' + f(tr.xs[n - 1]) + ' ' + f(tr.ys[n - 1]); on = true; }
+        d += 'L' + f(tr.xs[n]) + ' ' + f(tr.ys[n]);
+      } else on = false;
     }
-    var last = P[P.length - 1];
-    if (items[items.length - 1].t !== null) knotAt.push([xs.length, items[items.length - 1].t]);
-    xs.push(last[0]); ys.push(last[1]);
-    var L = [0];
-    for (var m = 1; m < xs.length; m++) L.push(L[m - 1] + Math.hypot(xs[m] - xs[m - 1], ys[m] - ys[m - 1]));
-    var ts = new Array(xs.length).fill(knotAt[knotAt.length - 1][1]);
-    for (var z = 0; z < knotAt.length - 1; z++) {
-      var ia = knotAt[z][0], ta = knotAt[z][1], ib = knotAt[z + 1][0], tb = knotAt[z + 1][1];
-      var span = (L[ib] - L[ia]) || 1;
-      for (var w = ia; w <= ib; w++) ts[w] = ta + (L[w] - L[ia]) / span * (tb - ta);
-    }
-    var d = 'M' + f(xs[0]) + ' ' + f(ys[0]);
-    for (var n = 1; n < xs.length; n++) d += 'L' + f(xs[n]) + ' ' + f(ys[n]);
-    return { xs: xs, ys: ys, ts: ts, dFull: d };
+    if (cur && on) d += 'L' + f(cur.x) + ' ' + f(cur.y);
+    return d || 'M0 0';
   }
   function f(n) { return Math.round(n * 10) / 10; }
   function at(tr, T) {
@@ -163,20 +160,26 @@
 
   // ---- Build the DOM once ----
   var people = D.people;
-  var built = people.map(function (p, k) { return buildTrail(p.att, k, D.wander || 45); });
+  var wanderAmt = D.wander || 45;
+  var built = people.map(function (p, k) { return buildTrail(p.att, k, wanderAmt); });
+  var mainTrack = buildTrail(D.episodes.slice(0, PLAYED).map(function () { return 1; }), 0, wanderAmt);
   var SVGNS = 'http://www.w3.org/2000/svg';
   var trailsSvg = document.getElementById('trails');
+  function mk(attrs) {
+    var e = document.createElementNS(SVGNS, 'path');
+    for (var a in attrs) e.setAttribute(a, attrs[a]);
+    e.setAttribute('fill', 'none'); e.setAttribute('stroke-linejoin', 'round');
+    trailsSvg.appendChild(e); return e;
+  }
+  // The shared track: faint dashes ahead, a bold line behind.
+  mk({ d: mainTrack.dFull, stroke: '#3B2414', 'stroke-width': '3', 'stroke-dasharray': '3 8', 'stroke-linecap': 'round', opacity: '0.55' });
+  var mainHalo = mk({ stroke: '#FFFFFF', 'stroke-width': '12', 'stroke-linecap': 'round', opacity: '0.85' });
+  var mainLine = mk({ stroke: '#1D1A2F', 'stroke-width': '6', 'stroke-linecap': 'round' });
+  // Each person's detours.
   var doneEls = people.map(function (p, k) {
-    var full = document.createElementNS(SVGNS, 'path');
-    full.setAttribute('d', built[k].dFull); full.setAttribute('fill', 'none'); full.setAttribute('stroke', p.color);
-    full.setAttribute('stroke-width', '2.5'); full.setAttribute('stroke-dasharray', '2 7'); full.setAttribute('stroke-linecap', 'round'); full.setAttribute('opacity', '0.55');
-    var halo = document.createElementNS(SVGNS, 'path');
-    halo.setAttribute('fill', 'none'); halo.setAttribute('stroke', '#FFFFFF'); halo.setAttribute('stroke-width', '9');
-    halo.setAttribute('stroke-linecap', 'round'); halo.setAttribute('stroke-linejoin', 'round'); halo.setAttribute('opacity', '0.85');
-    var line = document.createElementNS(SVGNS, 'path');
-    line.setAttribute('fill', 'none'); line.setAttribute('stroke', p.color); line.setAttribute('stroke-width', '4.5');
-    line.setAttribute('stroke-dasharray', p.dash); line.setAttribute('stroke-linecap', p.cap); line.setAttribute('stroke-linejoin', 'round');
-    trailsSvg.appendChild(full); trailsSvg.appendChild(halo); trailsSvg.appendChild(line);
+    mk({ d: ownPath(built[k], 1e9), stroke: p.color, 'stroke-width': '2.5', 'stroke-dasharray': '2 7', 'stroke-linecap': 'round', opacity: '0.6' });
+    var halo = mk({ stroke: '#FFFFFF', 'stroke-width': '8', 'stroke-linecap': 'round', opacity: '0.85' });
+    var line = mk({ stroke: p.color, 'stroke-width': '4', 'stroke-dasharray': p.dash, 'stroke-linecap': p.cap });
     return [halo, line];
   });
 
@@ -218,11 +221,13 @@
 
   function render() {
     var raw = built.map(function (tr) { return at(tr, T); });
+    var mc = at(mainTrack, T);
+    var md = 'M' + f(mainTrack.xs[0]) + ' ' + f(mainTrack.ys[0]);
+    for (var mi = 1; mi <= mc.j; mi++) md += 'L' + f(mainTrack.xs[mi]) + ' ' + f(mainTrack.ys[mi]);
+    md += 'L' + f(mc.x) + ' ' + f(mc.y);
+    mainHalo.setAttribute('d', md); mainLine.setAttribute('d', md);
     people.forEach(function (p, k) {
-      var tr = built[k], cur = raw[k];
-      var d = 'M' + f(tr.xs[0]) + ' ' + f(tr.ys[0]);
-      for (var i = 1; i <= cur.j; i++) d += 'L' + f(tr.xs[i]) + ' ' + f(tr.ys[i]);
-      d += 'L' + f(cur.x) + ' ' + f(cur.y);
+      var d = ownPath(built[k], T, raw[k]);
       doneEls[k][0].setAttribute('d', d); doneEls[k][1].setAttribute('d', d);
     });
 
@@ -296,21 +301,36 @@
 
   // ---- Play / scrub ----
   function stop() { playing = false; follow = false; cancelAnimationFrame(raf); playBtn.classList.remove('is-playing'); playBtn.setAttribute('aria-label', 'Play the season'); }
+  var resumeOnClose = false;
   function step(ts) {
     if (!playing) return;
     var dt = lastTs ? Math.min(100, ts - lastTs) : 16; lastTs = ts;
+    var prevT = T;
     T = Math.min(LAST, T + dt / 2000);      // one month every 2 seconds
+    // Arriving at a stop: pause, open that episode, and carry on when it's closed.
+    var arrive = Math.floor(T + 1e-9);
+    if (arrive >= 0 && arrive > prevT - 1e-9 && prevT < arrive) {
+      T = arrive;
+      render();
+      openEpisode(arrive);
+      resumeOnClose = arrive < LAST;
+      return;
+    }
     render();
     if (T >= LAST) { stop(); return; }
     raf = requestAnimationFrame(step);
   }
-  playBtn.addEventListener('click', function () {
-    if (playing) { stop(); return; }
-    if (T >= LAST) T = -1;
-    closeEpisode();
+  function startPlay() {
     playing = true; lastTs = 0; follow = true;
     playBtn.classList.add('is-playing'); playBtn.setAttribute('aria-label', 'Pause');
     raf = requestAnimationFrame(step);
+  }
+  playBtn.addEventListener('click', function () {
+    if (playing) { stop(); return; }
+    resumeOnClose = false;
+    if (T >= LAST) T = -1;
+    closeEpisode();
+    startPlay();
   });
   slider.addEventListener('input', function () { stop(); follow = true; T = Number(slider.value) / 100; render(); follow = false; });
   // Let people scroll freely once they touch the map.
@@ -329,6 +349,7 @@
 
   function openEpisode(i) {
     stop();
+    resumeOnClose = false;
     sel = i;
     if (i <= LAST) T = i;
     var ep = D.episodes[i];
@@ -426,6 +447,7 @@
     sheet.hidden = true; scrim.hidden = true; sel = null;
     render();
     if (lastFocus && lastFocus.focus) lastFocus.focus();
+    if (resumeOnClose) { resumeOnClose = false; startPlay(); }
   }
   scrim.addEventListener('click', closeEpisode);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (!closePhoto()) closeEpisode(); } });
