@@ -1,7 +1,19 @@
 (function () {
   'use strict';
   var D = window.GBLC;
-  var W = 390, H = 1040;
+  // Two maps: a tall one for phones (the season climbs a mountain) and a wide one for
+  // tablets and desktops (the season crosses the land, coast to summit temple).
+  var MODES = {
+    tall: { W: 390, H: 1040, art: 'assets/map.svg', wander: 45, medal: 42, avatar: [22, 12],
+      S: [[112,968],[280,912],[108,836],[282,770],[110,700],[282,634],[116,560],[280,492],[110,420],[282,356],[120,290],[200,112]],
+      START: [56, 1016] },
+    wide: { W: 1600, H: 900, art: 'assets/map-wide.svg', wander: 80, medal: 52, avatar: [26, 14],
+      S: [[330,690],[450,520],[560,700],[680,500],[790,700],[910,510],[1020,710],[1130,500],[1240,690],[1340,480],[1440,640],[1500,200]],
+      START: [250, 830] }
+  };
+  var WIDE_QUERY = window.matchMedia('(min-width: 900px) and (orientation: landscape)');
+  var MODE = WIDE_QUERY.matches ? 'wide' : 'tall';
+  var W = MODES[MODE].W, H = MODES[MODE].H;
   var PLAYED = D.played || 11;                  // episodes played so far
   // Attendance per person from each episode's went list. A month with no list yet counts as
   // "on the path" for the map, and shows as not logged in its card.
@@ -10,9 +22,7 @@
   });
   function known(i) { return !!D.episodes[i].went; }
   var LAST = PLAYED - 1;                         // index of the latest one
-  // The season climbs: January on the beach at the bottom, the finale at the summit temple.
-  var S = [[112,968],[280,912],[108,836],[282,770],[110,700],[282,634],[116,560],[280,492],[110,420],[282,356],[120,290],[200,112]];
-  var START = [56, 1016];
+  var S = MODES[MODE].S, START = MODES[MODE].START;
   var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var MONTHS_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
@@ -160,28 +170,34 @@
 
   // ---- Build the DOM once ----
   var people = D.people;
-  var wanderAmt = D.wander || 45;
-  var built = people.map(function (p, k) { return buildTrail(p.att, k, wanderAmt); });
-  var mainTrack = buildTrail(D.episodes.slice(0, PLAYED).map(function () { return 1; }), 0, wanderAmt);
   var SVGNS = 'http://www.w3.org/2000/svg';
   var trailsSvg = document.getElementById('trails');
+  var built, mainTrack, mainHalo, mainLine, doneEls;
   function mk(attrs) {
     var e = document.createElementNS(SVGNS, 'path');
     for (var a in attrs) e.setAttribute(a, attrs[a]);
     e.setAttribute('fill', 'none'); e.setAttribute('stroke-linejoin', 'round');
     trailsSvg.appendChild(e); return e;
   }
-  // The shared track: faint dashes ahead, a bold line behind.
-  mk({ d: mainTrack.dFull, stroke: '#3B2414', 'stroke-width': '3', 'stroke-dasharray': '3 8', 'stroke-linecap': 'round', opacity: '0.55' });
-  var mainHalo = mk({ stroke: '#FFFFFF', 'stroke-width': '12', 'stroke-linecap': 'round', opacity: '0.85' });
-  var mainLine = mk({ stroke: '#1D1A2F', 'stroke-width': '6', 'stroke-linecap': 'round' });
-  // Each person's detours.
-  var doneEls = people.map(function (p, k) {
-    mk({ d: ownPath(built[k], 1e9), stroke: p.color, 'stroke-width': '2.5', 'stroke-dasharray': '2 7', 'stroke-linecap': 'round', opacity: '0.6' });
-    var halo = mk({ stroke: '#FFFFFF', 'stroke-width': '8', 'stroke-linecap': 'round', opacity: '0.85' });
-    var line = mk({ stroke: p.color, 'stroke-width': '4', 'stroke-dasharray': p.dash, 'stroke-linecap': p.cap });
-    return [halo, line];
-  });
+  function buildTrails() {
+    var wanderAmt = MODES[MODE].wander, sc = W / 390 > 2 ? 1.6 : 1;
+    trailsSvg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    while (trailsSvg.firstChild) trailsSvg.removeChild(trailsSvg.firstChild);
+    built = people.map(function (p, k) { return buildTrail(p.att, k, wanderAmt); });
+    mainTrack = buildTrail(D.episodes.slice(0, PLAYED).map(function () { return 1; }), 0, wanderAmt);
+    // The shared track: faint dashes ahead, a bold line behind.
+    mk({ d: mainTrack.dFull, stroke: '#3B2414', 'stroke-width': 3 * sc, 'stroke-dasharray': (3 * sc) + ' ' + (8 * sc), 'stroke-linecap': 'round', opacity: '0.55' });
+    mainHalo = mk({ stroke: '#FFFFFF', 'stroke-width': 12 * sc, 'stroke-linecap': 'round', opacity: '0.85' });
+    mainLine = mk({ stroke: '#1D1A2F', 'stroke-width': 6 * sc, 'stroke-linecap': 'round' });
+    // Each person's detours.
+    doneEls = people.map(function (p, k) {
+      mk({ d: ownPath(built[k], 1e9), stroke: p.color, 'stroke-width': 2.5 * sc, 'stroke-dasharray': (2 * sc) + ' ' + (7 * sc), 'stroke-linecap': 'round', opacity: '0.6' });
+      var halo = mk({ stroke: '#FFFFFF', 'stroke-width': 8 * sc, 'stroke-linecap': 'round', opacity: '0.85' });
+      var line = mk({ stroke: p.color, 'stroke-width': 4 * sc, 'stroke-dasharray': p.dash.split(' ').map(function (n) { return n * sc; }).join(' '), 'stroke-linecap': p.cap });
+      return [halo, line];
+    });
+  }
+  buildTrails();
 
   var stopsBox = document.getElementById('stops');
   var stopEls = D.episodes.map(function (ep, i) {
@@ -248,7 +264,8 @@
       var away = atEvent && !p.att[iNow] && dtNow < 0.4;
       var x = pos[k][0], y = pos[k][1];
       if (absorb > 0) { x += (S[iNow][0] - x) * absorb; y += (S[iNow][1] - y) * absorb; }
-      var size = Math.round((22 + 12 * grow) * (1 - absorb));
+      var av = MODES[MODE].avatar;
+      var size = Math.round((av[0] + av[1] * grow) * (1 - absorb));
       var a = avEls[k];
       a.node.style.left = pctX(x); a.node.style.top = pctY(y);
       a.node.style.zIndex = away ? 30 : 20 + k;
@@ -262,7 +279,7 @@
       var dt = Math.abs(T - i);
       var flash = i <= LAST && dt < Wn ? 1 - dt / Wn : 0;
       var minted = i <= LAST && T >= i - 0.02;
-      if (minted !== st.minted) { st.wrap.innerHTML = medalHTML(D.episodes[i].kind, 42, minted, D.episodes[i].cup); st.minted = minted; }
+      if (minted !== st.minted) { st.wrap.innerHTML = medalHTML(D.episodes[i].kind, MODES[MODE].medal, minted, D.episodes[i].cup); st.minted = minted; }
       st.wrap.style.transform = 'scale(' + (1 + 0.22 * flash) + ')';
       st.wrap.style.boxShadow = flash > 0
         ? '0 0 0 ' + Math.round(3 + 7 * flash) + 'px rgba(255,226,150,' + (0.35 + 0.5 * flash).toFixed(2) + '), 0 0 ' + Math.round(14 + 24 * flash) + 'px rgba(255,190,60,' + (0.5 * flash).toFixed(2) + ')'
@@ -454,8 +471,69 @@
     if (lastFocus && lastFocus.focus) lastFocus.focus();
     if (resumeOnClose) { resumeOnClose = false; startPlay(); }
   }
-  scrim.addEventListener('click', closeEpisode);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (!closePhoto()) closeEpisode(); } });
+  // ---- The crew panel: who's who, attendance and the hosting race ----
+  var crew = document.getElementById('crew'), crewBtn = document.getElementById('crewBtn');
+  function openCrew() {
+    stop(); closeEpisode();
+    var played = D.episodes.slice(0, PLAYED);
+    var rows = people.map(function (p) {
+      var came = p.att.filter(function (x, j) { return known(j) && x; }).length;
+      var logged = played.filter(function (ep) { return !!ep.went; }).length;
+      var missed = [], org = [];
+      played.forEach(function (ep, j) {
+        if (known(j) && !p.att[j]) missed.push(MONTHS[j]);
+        if (ep.host && new RegExp('\\b' + p.name + '\\b').test(ep.host)) org.push(MONTHS[j]);
+      });
+      return { p: p, came: came, logged: logged, missed: missed, org: org };
+    }).sort(function (a, b) { return b.came - a.came || a.p.name.localeCompare(b.p.name); });
+    var guests = {};
+    played.forEach(function (ep, j) { (ep.guests || []).forEach(function (g) { (guests[g] = guests[g] || []).push(MONTHS[j]); }); });
+    crew.innerHTML =
+      '<div class="crew-head"><span class="grab" aria-hidden="true"></span><div class="sheet-row"><h2 id="crew-h">The crew</h2>' +
+      '<button type="button" class="close" aria-label="Close the crew"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+      '<p>' + esc(D.season) + ' · ' + D.year + ' · ' + PLAYED + ' episodes</p></div>' +
+      '<ul class="crew-list">' + rows.map(function (r) {
+        return '<li><div class="crew-top">' + avatarHTML(r.p.name, 40) +
+          '<div class="crew-name"><strong>' + esc(r.p.name) + '</strong><span>Came to ' + r.came + ' of ' + r.logged + '</span></div>' +
+          '<span class="swatch" style="background:' + r.p.color + '" aria-hidden="true"></span></div>' +
+          '<div class="crew-meta">' +
+          (r.org.length ? '<span class="pill" style="background:#FFE9C2;color:#5C3A06">Organised ' + r.org.join(', ') + '</span>' : '') +
+          (r.missed.length ? '<span class="pill" style="background:#EFECF2;color:#5B576B">Missed ' + r.missed.join(', ') + '</span>' : '<span class="pill" style="background:#D8EEEA;color:#17635E">Perfect attendance</span>') +
+          '</div></li>';
+      }).join('') + '</ul>' +
+      (Object.keys(guests).length ? '<h3 class="crew-sub">Guests</h3><ul class="crew-list">' + Object.keys(guests).map(function (g) {
+        return '<li><div class="crew-top">' + avatarHTML(g, 40) + '<div class="crew-name"><strong>' + esc(g) + '</strong><span>Came to ' + guests[g].join(', ') + '</span></div></div></li>';
+      }).join('') + '</ul>' : '');
+    crew.hidden = false; scrim.hidden = false;
+    lastFocus = document.activeElement;
+    crew.querySelector('.close').addEventListener('click', closeCrew);
+    crew.querySelector('.close').focus();
+  }
+  function closeCrew() {
+    if (crew.hidden) return false;
+    crew.hidden = true; if (sheet.hidden) scrim.hidden = true;
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+    return true;
+  }
+  crewBtn.addEventListener('click', openCrew);
 
-  render();
+  scrim.addEventListener('click', function () { if (!closeCrew()) closeEpisode(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (!closePhoto() && !closeCrew()) closeEpisode(); } });
+
+  // Switch maps when the screen turns (phone ↔ landscape tablet or desktop).
+  var artImg = document.querySelector('.map .art');
+  function applyMode() {
+    var m = MODES[MODE];
+    W = m.W; H = m.H; S = m.S; START = m.START;
+    document.body.classList.toggle('wide', MODE === 'wide');
+    artImg.src = m.art; artImg.width = W; artImg.height = H;
+    buildTrails();
+    stopEls.forEach(function (st, i) { st.btn.style.left = pctX(S[i][0]); st.btn.style.top = pctY(S[i][1]); st.minted = null; });
+    avEls.forEach(function (a) { a.size = -1; });
+    tickEls.forEach(function (t, n) { t.textContent = n === 0 ? '·' : (MODE === 'wide' ? MONTHS[n - 1] : MONTHS[n - 1].charAt(0)); });
+    render();
+  }
+  var onMode = function () { var next = WIDE_QUERY.matches ? 'wide' : 'tall'; if (next !== MODE) { MODE = next; applyMode(); } };
+  if (WIDE_QUERY.addEventListener) WIDE_QUERY.addEventListener('change', onMode); else WIDE_QUERY.addListener(onMode);
+  applyMode();
 })();

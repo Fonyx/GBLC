@@ -309,3 +309,91 @@ body.locked .scroller, body.locked .bar { visibility: hidden; }
   border: 1px solid #514C66; background: transparent; color: #fff;
   display: flex; align-items: center; justify-content: center;
 }
+
+/* Crew button and panel */
+.crew-btn {
+  flex: none; display: flex; align-items: center; gap: 6px;
+  min-height: 44px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid #514C66;
+  background: transparent; color: var(--paper);
+  font-weight: 600; font-size: 14px;
+}
+.crew {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  max-height: 82%; z-index: 100; overflow-y: auto;
+  background: #FFF6E5;
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -12px 40px rgba(29,26,47,0.3);
+  animation: up 220ms ease-out;
+  padding-bottom: 20px;
+}
+.crew[hidden] { display: none; }
+.crew-head { background: var(--ink); color: var(--paper); padding: 10px 20px 18px; display: flex; flex-direction: column; gap: 10px; }
+.crew-head h2 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 26px; }
+.crew-head p { margin: 0; color: #CFCADB; font-size: 14px; }
+.crew-list { list-style: none; margin: 0; padding: 12px 16px 0; display: flex; flex-direction: column; gap: 10px; }
+.crew-list li { background: #fff; border: 2px solid var(--brown); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.crew-top { display: flex; align-items: center; gap: 12px; }
+.crew-name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.crew-name strong { font-family: var(--display); font-size: 18px; }
+.crew-name span { font-size: 13px; color: var(--muted); }
+.swatch { width: 28px; height: 10px; border-radius: 999px; border: 2px solid var(--brown); }
+.crew-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.crew-sub { margin: 18px 16px 0; font-family: var(--display); font-weight: 800; font-size: 18px; }
+
+/* ===== Landscape: tablets and desktops ===== */
+@media (min-width: 900px) and (orientation: landscape) {
+  body { background: #1D1A2F; }
+  .app { max-width: none; box-shadow: none; background: #1D1A2F; }
+  .top {
+    position: absolute; top: 16px; left: 16px; z-index: 30;
+    border-radius: 20px; padding: 10px 12px 10px 10px;
+    border: 3px solid var(--brown);
+    box-shadow: 0 6px 0 var(--brown), 0 18px 40px rgba(0,0,0,0.3);
+  }
+  .top h1 { font-size: 24px; }
+  .scroller { overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .map { width: min(100%, calc(100dvh * 16 / 9)); max-height: 100dvh; aspect-ratio: 1600 / 900; }
+  .stop .tag { font-size: 14px; padding: 2px 9px; }
+  .walker .away { font-size: 13px; }
+  .bar {
+    position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 30;
+    width: min(880px, calc(100% - 32px));
+    border: 3px solid var(--brown); border-radius: 22px;
+    box-shadow: 0 6px 0 var(--brown), 0 18px 40px rgba(0,0,0,0.3);
+    padding: 12px 22px 14px;
+  }
+  .now label { font-size: 20px; }
+  .now span { font-size: 14px; }
+  .ticks span { font-size: 13px; }
+  .scrim { background: rgba(29,26,47,0.28); }
+
+  /* Episode card slides in from the right */
+  .sheet {
+    left: auto; top: 0; bottom: 0; right: 0;
+    width: min(480px, 42vw); max-height: none;
+    border-radius: 26px 0 0 26px;
+    border-left: 3px solid var(--brown);
+    box-shadow: -18px 0 50px rgba(0,0,0,0.35);
+    animation: fromRight 260ms ease-out;
+  }
+  .sheet .grab, .crew .grab { display: none; }
+  .sheet-head { padding-top: 22px; }
+  .photos { grid-auto-rows: 140px; }
+
+  /* Crew panel slides in from the left */
+  .crew {
+    right: auto; top: 0; bottom: 0; left: 0;
+    width: min(400px, 36vw); max-height: none;
+    border-radius: 0 26px 26px 0;
+    border-right: 3px solid var(--brown);
+    box-shadow: 18px 0 50px rgba(0,0,0,0.35);
+    animation: fromLeft 260ms ease-out;
+  }
+  .crew-head { padding-top: 22px; }
+
+  .lightbox { padding: 64px 48px 32px; }
+}
+@keyframes fromRight { from { transform: translateX(60px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+@keyframes fromLeft { from { transform: translateX(-60px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sheet, .crew { animation: none !important; } }

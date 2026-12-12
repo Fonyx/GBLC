@@ -10,12 +10,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=d535935c39">
+<link rel="stylesheet" href="css/style.css?v=4adf7654e4">
 </head>
 <body class="locked">
 <div class="app">
   <div class="gate" id="gate">
-    <img class="gate-art" src="assets/map.svg" alt="">
+    <picture><source media="(min-width: 900px) and (orientation: landscape)" srcset="assets/map-wide.svg"><img class="gate-art" src="assets/map.svg" alt=""></picture>
     <form class="gate-card" id="gate-form" autocomplete="on">
       <span class="badge big">GBLC</span>
       <h1 class="gate-title">Members only</h1>
@@ -35,6 +35,10 @@
       <span class="eyebrow">Good Bad Luck Club</span>
       <h1>Season 1 · 2026</h1>
     </div>
+    <button type="button" class="crew-btn" id="crewBtn" aria-label="The crew" aria-haspopup="dialog">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.6 3.6-5.5 6.5-5.5s5.5 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16 14.6c2.6 0 4.6 1.6 5.5 4.6"/></svg>
+      <span>Crew</span>
+    </button>
   </header>
 
   <main class="scroller" id="scroller">
@@ -68,8 +72,9 @@
     <p class="lb-cap"></p>
   </div>
   <aside class="sheet" id="sheet" hidden aria-modal="true" role="dialog"></aside>
+  <aside class="crew" id="crew" hidden aria-modal="true" role="dialog" aria-labelledby="crew-h"></aside>
 </div>
-<script src="js/data.enc.js?v=d535935c39"></script>
-<script src="js/gate.js?v=d535935c39"></script>
+<script src="js/data.enc.js?v=4adf7654e4"></script>
+<script src="js/gate.js?v=4adf7654e4"></script>
 </body>
 </html>
