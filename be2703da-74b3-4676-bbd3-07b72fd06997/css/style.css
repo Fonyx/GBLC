@@ -446,3 +446,18 @@ button.crew-top { width: 100%; padding: 0; border: none; background: transparent
   background: rgba(29,26,47,0.8); color: #fff; font-size: 11px; font-weight: 700;
 }
 .crew-empty { margin: 16px; }
+
+/* Photo viewer: the photo shrinks to make room for the tag controls, so every name fits */
+.lightbox { justify-content: flex-start; gap: 10px; padding: 60px 12px max(16px, env(safe-area-inset-bottom)); }
+.lightbox img { flex: 1 1 0; min-height: 120px; width: 100%; max-width: 100%; max-height: none; object-fit: contain; border-radius: 12px; }
+.lb-cap, .lb-tags, .lb-tagbtn { flex: none; }
+.lb-picker {
+  flex: none; width: 100%; max-width: 720px; max-height: 45vh; overflow-y: auto;
+  gap: 10px; padding: 14px;
+}
+.lb-chip { min-height: 44px; font-size: 15px; padding: 4px 14px 4px 5px; }
+@media (min-width: 900px) and (orientation: landscape) {
+  .lightbox { padding: 64px 48px 24px; }
+}
+.lightbox { background: rgba(10,9,18,0.98); }
+.lb-picker { background: #221F33; border: 1px solid #3A3650; }
