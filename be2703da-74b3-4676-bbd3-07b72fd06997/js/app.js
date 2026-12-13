@@ -451,18 +451,70 @@
     sheet.querySelector('.close').focus();
     render();
   }
+  // ---- Photo tags: who's in each photo ----
+  // Tags in the season data are shared with everyone. Tags added on this device are kept here
+  // (and win over the shared ones) until Nick publishes them; "Copy my tags" exports them.
+  var TAG_KEY = 'gblc.tags.v1', localTags = {};
+  try { localTags = JSON.parse(localStorage.getItem(TAG_KEY) || '{}') || {}; } catch (e) { localTags = {}; }
+  function saveLocalTags() { try { localStorage.setItem(TAG_KEY, JSON.stringify(localTags)); } catch (e) {} }
+  var allPhotos = [];
+  D.episodes.forEach(function (ep, i) {
+    (ep.photos || []).forEach(function (ph) { if (ph.src) allPhotos.push({ src: ph.src, label: ph.label || '', month: i, shared: ph.people || [] }); });
+  });
+  var photoBySrc = {};
+  allPhotos.forEach(function (ph) { photoBySrc[ph.src] = ph; });
+  function tagsFor(src) { return localTags[src] || (photoBySrc[src] ? photoBySrc[src].shared : []); }
+  function photosOf(name) { return allPhotos.filter(function (ph) { return tagsFor(ph.src).indexOf(name) >= 0; }); }
+  var everyone = people.map(function (p) { return p.name; }).concat(D.guests || []);
+
   var lightbox = document.getElementById('lightbox');
+  var lbTags = document.getElementById('lbTags'), lbTagBtn = document.getElementById('lbTagBtn'), lbPicker = document.getElementById('lbPicker');
+  var lbSrc = null;
+  function drawTags() {
+    var t = tagsFor(lbSrc);
+    lbTags.innerHTML = t.length
+      ? t.map(function (n) { var p = person(n); return '<span class="lb-tag" style="border-color:' + (p ? p.color : '#CFC8BC') + '">' + avatarHTML(n, 22) + esc(n) + '</span>'; }).join('')
+      : '<span class="lb-none">Nobody tagged yet</span>';
+    lbPicker.innerHTML = everyone.map(function (n) {
+      var on = t.indexOf(n) >= 0;
+      return '<button type="button" class="lb-chip" aria-pressed="' + on + '" data-name="' + esc(n) + '">' + avatarHTML(n, 24) + esc(n) + '</button>';
+    }).join('');
+  }
   function openPhoto(file, label) {
     window.GBLC_MEDIA(file).then(function (url) {
+      lbSrc = file;
       lightbox.querySelector('img').src = url;
       lightbox.querySelector('img').alt = label || '';
       lightbox.querySelector('.lb-cap').textContent = label || '';
+      lbPicker.hidden = true; lbTagBtn.setAttribute('aria-expanded', 'false'); lbTagBtn.textContent = 'Tag people';
+      drawTags();
       lightbox.hidden = false;
       lightbox.querySelector('.lb-close').focus();
     });
   }
   function closePhoto() { if (lightbox.hidden) return false; lightbox.hidden = true; return true; }
-  lightbox.addEventListener('click', closePhoto);
+  // Clicks on the photo backdrop close it; clicks on the tag controls don't.
+  lightbox.addEventListener('click', function (e) {
+    if (e.target.closest('.lb-tagbtn, .lb-picker, .lb-tags')) return;
+    closePhoto();
+  });
+  lbTagBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var open = lbPicker.hidden;
+    lbPicker.hidden = !open;
+    lbTagBtn.setAttribute('aria-expanded', String(open));
+    lbTagBtn.textContent = open ? 'Done tagging' : 'Tag people';
+  });
+  lbPicker.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var b = e.target.closest('.lb-chip'); if (!b) return;
+    var n = b.getAttribute('data-name'), t = tagsFor(lbSrc).slice(), k = t.indexOf(n);
+    if (k >= 0) t.splice(k, 1); else t.push(n);
+    t.sort(function (a, c) { return everyone.indexOf(a) - everyone.indexOf(c); });
+    localTags[lbSrc] = t; saveLocalTags();
+    drawTags();
+    if (!crew.hidden && crewPerson) showPerson(crewPerson);
+  });
 
   function closeEpisode() {
     if (sheet.hidden) return;
@@ -493,24 +545,66 @@
       '<button type="button" class="close" aria-label="Close the crew"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
       '<p>' + esc(D.season) + ' · ' + D.year + ' · ' + PLAYED + ' episodes</p></div>' +
       '<ul class="crew-list">' + rows.map(function (r) {
-        return '<li><div class="crew-top">' + avatarHTML(r.p.name, 40) +
-          '<div class="crew-name"><strong>' + esc(r.p.name) + '</strong><span>Came to ' + r.came + ' of ' + r.logged + '</span></div>' +
-          '<span class="swatch" style="background:' + r.p.color + '" aria-hidden="true"></span></div>' +
+        var n = photosOf(r.p.name).length;
+        return '<li><button type="button" class="crew-top crew-open" data-name="' + esc(r.p.name) + '">' + avatarHTML(r.p.name, 40) +
+          '<span class="crew-name"><strong>' + esc(r.p.name) + '</strong><span>Came to ' + r.came + ' of ' + r.logged + ' · ' + n + ' photo' + (n === 1 ? '' : 's') + '</span></span>' +
+          '<span class="swatch" style="background:' + r.p.color + '" aria-hidden="true"></span><span class="chev" aria-hidden="true">›</span></button>' +
           '<div class="crew-meta">' +
           (r.org.length ? '<span class="pill" style="background:#FFE9C2;color:#5C3A06">Organised ' + r.org.join(', ') + '</span>' : '') +
           (r.missed.length ? '<span class="pill" style="background:#EFECF2;color:#5B576B">Missed ' + r.missed.join(', ') + '</span>' : '<span class="pill" style="background:#D8EEEA;color:#17635E">Perfect attendance</span>') +
           '</div></li>';
       }).join('') + '</ul>' +
       (Object.keys(guests).length ? '<h3 class="crew-sub">Guests</h3><ul class="crew-list">' + Object.keys(guests).map(function (g) {
-        return '<li><div class="crew-top">' + avatarHTML(g, 40) + '<div class="crew-name"><strong>' + esc(g) + '</strong><span>Came to ' + guests[g].join(', ') + '</span></div></div></li>';
-      }).join('') + '</ul>' : '');
+        return '<li><button type="button" class="crew-top crew-open" data-name="' + esc(g) + '">' + avatarHTML(g, 40) + '<span class="crew-name"><strong>' + esc(g) + '</strong><span>Came to ' + guests[g].join(', ') + ' · ' + photosOf(g).length + ' photos</span></span><span class="chev" aria-hidden="true">›</span></button></li>';
+      }).join('') + '</ul>' : '') +
+      '<div class="crew-foot"><p>Tag who\'s in a photo: open any photo and tap <strong>Tag people</strong>. Your tags show on this device straight away; send them to Nick to share them with everyone.</p>' +
+      '<button type="button" class="crew-copy" id="copyTags">Copy my tags (' + Object.keys(localTags).length + ' photos)</button></div>';
+    crewPerson = null;
+    Array.prototype.forEach.call(crew.querySelectorAll('.crew-open'), function (b) {
+      b.addEventListener('click', function () { showPerson(b.getAttribute('data-name')); });
+    });
+    var copy = crew.querySelector('#copyTags');
+    copy.addEventListener('click', function () {
+      var text = 'GBLC photo tags\n' + JSON.stringify(localTags, null, 1);
+      var done = function () { copy.textContent = 'Copied. Paste it to Nick'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { window.prompt('Copy these tags:', text); });
+      else window.prompt('Copy these tags:', text);
+    });
+    if (crew.hidden) lastFocus = document.activeElement;
     crew.hidden = false; scrim.hidden = false;
-    lastFocus = document.activeElement;
+    crew.scrollTop = 0;
     crew.querySelector('.close').addEventListener('click', closeCrew);
     crew.querySelector('.close').focus();
   }
+  // One person's photos, drawn inside the crew panel.
+  var crewPerson = null;
+  function showPerson(name) {
+    crewPerson = name;
+    var list = photosOf(name), p = person(name);
+    crew.innerHTML =
+      '<div class="crew-head"><span class="grab" aria-hidden="true"></span><div class="sheet-row">' +
+      '<button type="button" class="crew-back" aria-label="Back to the crew">‹ Crew</button>' +
+      '<button type="button" class="close" aria-label="Close the crew"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+      '<div class="crew-person">' + avatarHTML(name, 56) + '<div><h2 id="crew-h">' + esc(name) + '</h2><p>' + list.length + ' photo' + (list.length === 1 ? '' : 's') + ' tagged</p></div></div></div>' +
+      (list.length
+        ? '<div class="person-grid">' + list.map(function (ph) {
+            return '<button type="button" class="person-ph" data-media="' + esc(ph.src) + '" data-label="' + esc(ph.label) + '" aria-label="' + esc(ph.label || 'Photo') + ', ' + MONTHS_LONG[ph.month] + '">' +
+              '<img alt="" hidden><span class="person-month">' + MONTHS[ph.month] + '</span></button>';
+          }).join('') + '</div>'
+        : '<p class="empty crew-empty">No photos of ' + esc(name) + ' tagged yet. Open any photo from a month and tap <strong>Tag people</strong>.</p>');
+    Array.prototype.forEach.call(crew.querySelectorAll('.person-ph'), function (b) {
+      window.GBLC_MEDIA(b.getAttribute('data-media')).then(function (url) { var im = b.querySelector('img'); im.src = url; im.hidden = false; }).catch(function () {});
+      b.addEventListener('click', function () { openPhoto(b.getAttribute('data-media'), b.getAttribute('data-label')); });
+    });
+    crew.querySelector('.crew-back').addEventListener('click', openCrew);
+    crew.querySelector('.close').addEventListener('click', closeCrew);
+    crew.hidden = false; scrim.hidden = false; crew.scrollTop = 0;
+    if (p) crew.style.setProperty('--person', p.color);
+    crew.querySelector('.crew-back').focus();
+  }
   function closeCrew() {
     if (crew.hidden) return false;
+    crewPerson = null;
     crew.hidden = true; if (sheet.hidden) scrim.hidden = true;
     if (lastFocus && lastFocus.focus) lastFocus.focus();
     return true;
