@@ -437,12 +437,13 @@
         '<section><h3>The month that was</h3>' + momentsBlock + '</section>' +
       '</div>';
     sheet.setAttribute('aria-labelledby', 'ep-h');
+    var epList = (ep.photos || []).filter(function (ph) { return ph.src; }).map(function (ph) { return { src: ph.src, label: ph.label || '' }; });
     Array.prototype.forEach.call(sheet.querySelectorAll('.photo-btn'), function (b) {
       window.GBLC_MEDIA(b.getAttribute('data-media')).then(function (url) {
         var img = b.querySelector('img'); img.src = url; img.hidden = false;
         var ic = b.querySelector('svg'); if (ic) ic.remove();
       }).catch(function () {});
-      b.addEventListener('click', function () { openPhoto(b.getAttribute('data-media'), b.getAttribute('data-label')); });
+      b.addEventListener('click', function () { openPhoto(b.getAttribute('data-media'), b.getAttribute('data-label'), epList); });
     });
     sheet.hidden = false; scrim.hidden = false;
     sheet.scrollTop = 0;
@@ -480,22 +481,69 @@
       return '<button type="button" class="lb-chip" aria-pressed="' + on + '" data-name="' + esc(n) + '">' + avatarHTML(n, 24) + esc(n) + '</button>';
     }).join('');
   }
-  function openPhoto(file, label) {
-    window.GBLC_MEDIA(file).then(function (url) {
-      lbSrc = file;
-      lightbox.querySelector('img').src = url;
-      lightbox.querySelector('img').alt = label || '';
-      lightbox.querySelector('.lb-cap').textContent = label || '';
-      lbPicker.hidden = true; lbTagBtn.setAttribute('aria-expanded', 'false'); lbTagBtn.textContent = 'Tag people';
-      drawTags();
-      lightbox.hidden = false;
-      lightbox.querySelector('.lb-close').focus();
+  // The viewer steps through a list: the month's photos, or one person's photos.
+  var lbList = [], lbIndex = 0, lbSeq = 0;
+  var lbImg = lightbox.querySelector('img'), lbCount = document.getElementById('lbCount');
+  var lbPrev = document.getElementById('lbPrev'), lbNext = document.getElementById('lbNext');
+  function showPhotoAt(i) {
+    if (!lbList.length) return;
+    lbIndex = (i + lbList.length) % lbList.length;
+    var item = lbList[lbIndex], seq = ++lbSeq;
+    lbSrc = item.src;
+    lightbox.querySelector('.lb-cap').textContent = item.label || '';
+    lbCount.textContent = lbList.length > 1 ? (lbIndex + 1) + ' of ' + lbList.length : '';
+    lbPrev.hidden = lbNext.hidden = lbList.length < 2;
+    drawTags();
+    lbImg.style.opacity = '0.35';
+    window.GBLC_MEDIA(item.src).then(function (url) {
+      if (seq !== lbSeq) return;
+      lbImg.src = url; lbImg.alt = item.label || ''; lbImg.style.opacity = '1';
     });
+    // Warm up the neighbours so swiping feels instant.
+    [lbIndex + 1, lbIndex - 1].forEach(function (j) { var n = lbList[(j + lbList.length) % lbList.length]; if (n) window.GBLC_MEDIA(n.src); });
   }
+  function openPhoto(file, label, list) {
+    lbList = list && list.length ? list : [{ src: file, label: label }];
+    var at = 0;
+    lbList.forEach(function (it, k) { if (it.src === file) at = k; });
+    lbPicker.hidden = true; lbTagBtn.setAttribute('aria-expanded', 'false'); lbTagBtn.textContent = 'Tag people';
+    lightbox.hidden = false;
+    showPhotoAt(at);
+    lightbox.querySelector('.lb-close').focus();
+  }
+  lbPrev.addEventListener('click', function (e) { e.stopPropagation(); showPhotoAt(lbIndex - 1); });
+  lbNext.addEventListener('click', function (e) { e.stopPropagation(); showPhotoAt(lbIndex + 1); });
+  document.addEventListener('keydown', function (e) {
+    if (lightbox.hidden) return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); showPhotoAt(lbIndex - 1); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); showPhotoAt(lbIndex + 1); }
+  });
+  // Swipe left / right.
+  var swipeX = null, swipeY = null, swiped = false;
+  lightbox.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1 || e.target.closest('.lb-picker')) { swipeX = null; return; }
+    swipeX = e.touches[0].clientX; swipeY = e.touches[0].clientY; swiped = false;
+  }, { passive: true });
+  lightbox.addEventListener('touchmove', function (e) {
+    if (swipeX === null) return;
+    var dx = e.touches[0].clientX - swipeX, dy = e.touches[0].clientY - swipeY;
+    if (Math.abs(dx) > Math.abs(dy)) lbImg.style.transform = 'translateX(' + dx * 0.6 + 'px)';
+  }, { passive: true });
+  lightbox.addEventListener('touchend', function (e) {
+    if (swipeX === null) return;
+    var dx = e.changedTouches[0].clientX - swipeX, dy = e.changedTouches[0].clientY - swipeY;
+    lbImg.style.transform = '';
+    swipeX = null;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3 && lbList.length > 1) {
+      swiped = true;
+      showPhotoAt(lbIndex + (dx < 0 ? 1 : -1));
+    }
+  });
   function closePhoto() { if (lightbox.hidden) return false; lightbox.hidden = true; return true; }
   // Clicks on the photo backdrop close it; clicks on the tag controls don't.
   lightbox.addEventListener('click', function (e) {
-    if (e.target.closest('.lb-tagbtn, .lb-picker, .lb-tags')) return;
+    if (swiped) { swiped = false; return; }
+    if (e.target.closest('.lb-tagbtn, .lb-picker, .lb-tags, .lb-nav, .lb-stage img')) return;
     closePhoto();
   });
   lbTagBtn.addEventListener('click', function (e) {
@@ -594,7 +642,7 @@
         : '<p class="empty crew-empty">No photos of ' + esc(name) + ' tagged yet. Open any photo from a month and tap <strong>Tag people</strong>.</p>');
     Array.prototype.forEach.call(crew.querySelectorAll('.person-ph'), function (b) {
       window.GBLC_MEDIA(b.getAttribute('data-media')).then(function (url) { var im = b.querySelector('img'); im.src = url; im.hidden = false; }).catch(function () {});
-      b.addEventListener('click', function () { openPhoto(b.getAttribute('data-media'), b.getAttribute('data-label')); });
+      b.addEventListener('click', function () { openPhoto(b.getAttribute('data-media'), b.getAttribute('data-label'), list.map(function (ph) { return { src: ph.src, label: ph.label + ' · ' + MONTHS[ph.month] }; })); });
     });
     crew.querySelector('.crew-back').addEventListener('click', openCrew);
     crew.querySelector('.close').addEventListener('click', closeCrew);
